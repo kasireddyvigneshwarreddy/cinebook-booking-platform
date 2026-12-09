@@ -1,0 +1,67 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/prisma.js', () => ({
+  prisma: {
+    payment: { findUnique: vi.fn() },
+    showSeat: { findMany: vi.fn() },
+    booking: { findFirst: vi.fn(), findMany: vi.fn() },
+    $transaction: vi.fn(),
+  },
+}));
+vi.mock('../middleware/auth.js', () => ({
+  requireAuth: (req: { user?: unknown }, _res: unknown, next: () => void) => {
+    req.user = { id: 'customer-1', email: 'customer@example.com', name: 'Customer', role: 'CUSTOMER' };
+    next();
+  },
+}));
+
+import { createApp } from '../app.js';
+import { prisma } from '../lib/prisma.js';
+
+describe('Booking checkout routes', () => {
+  const app = createApp();
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it('rejects duplicate seat IDs before creating a payment order', async () => {
+    const response = await request(app).post('/api/bookings').send({
+      showId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      showSeatIds: [
+        'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
+        'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
+      ],
+      idempotencyKey: 'checkout-attempt-0001',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toMatch(/duplicate seats/i);
+    expect(prisma.showSeat.findMany).not.toHaveBeenCalled();
+  });
+
+  it('validates the checkout request shape', async () => {
+    const response = await request(app).post('/api/bookings').send({
+      showId: 'not-a-uuid',
+      showSeatIds: [],
+      idempotencyKey: 'short',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(prisma.payment.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('returns the signed-in customer booking history', async () => {
+    vi.mocked(prisma.booking.findMany).mockResolvedValueOnce([] as never);
+
+    const response = await request(app).get('/api/bookings/mine');
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data).toEqual([]);
+    expect(prisma.booking.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: 'customer-1' },
+      orderBy: { createdAt: 'desc' },
+    }));
+  });
+});
