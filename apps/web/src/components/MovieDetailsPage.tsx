@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, CalendarDays, Clock3, PlayCircle, Star, Users } from 'lucide-react';
+import ShowtimeBookingPanel from './ShowtimeBookingPanel.js';
 
 type CastMember = { id: string; name: string; roleType: string; characterName?: string | null; imageUrl?: string | null };
 type MovieReview = { id: string; rating: number; title?: string | null; comment: string; createdAt: string; user: { name: string; avatarUrl?: string | null } };
@@ -55,6 +56,7 @@ export default function MovieDetailsPage({ slug, onBack }: Props) {
           {movie.trailerUrl && <a className="primary-button" href={movie.trailerUrl} target="_blank" rel="noreferrer"><PlayCircle size={17} /> Watch trailer</a>}
         </div>
       </section>
+      <ShowtimeBookingPanel movieId={movie.id} />
       <section className="detail-section"><div className="detail-section-heading"><div><span className="eyebrow">THE PEOPLE BEHIND THE STORY</span><h2>Cast & crew</h2></div><span className="detail-count"><Users size={15} /> {movie.cast.length} credits</span></div>
         {movie.cast.length ? <div className="cast-grid">{movie.cast.map((person) => <article className="cast-card" key={person.id}>{person.imageUrl ? <img src={person.imageUrl} alt={person.name} /> : <div className="cast-avatar">{person.name.slice(0, 1).toUpperCase()}</div>}<strong>{person.name}</strong><span>{person.characterName || person.roleType.replaceAll('_', ' ').toLowerCase()}</span></article>)}</div> : <p className="detail-muted">Cast information will be added soon.</p>}
       </section>
