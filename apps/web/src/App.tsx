@@ -62,7 +62,7 @@ export default function App() {
   }, [movies, search]);
 
   if (selectedMovieSlug) {
-    return <div className="app-shell"><MovieDetailsPage slug={selectedMovieSlug} onBack={() => setSelectedMovieSlug(null)} authToken={authToken} /></div>;
+    return <div className="app-shell"><MovieDetailsPage slug={selectedMovieSlug} onBack={() => setSelectedMovieSlug(null)} authToken={authToken} onRequestSignIn={() => setShowAuthDialog(true)} /></div>;
   }
 
   return (
