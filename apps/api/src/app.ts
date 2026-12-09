@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { authRouter } from './routes/auth.routes.js';
+import { bookingsRouter } from './routes/bookings.routes.js';
 import { publicMetaRouter } from './routes/cities.routes.js';
 import { moviesRouter } from './routes/movies.routes.js';
 import { engagementRouter } from './routes/reviews.routes.js';
@@ -48,6 +49,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api/bookings', bookingsRouter);
   app.use('/api', publicMetaRouter);
   app.use('/api/movies', moviesRouter);
   app.use('/api/theatres', theatresRouter);
