@@ -7,6 +7,7 @@ type CheckoutOrder = {
   amount: number;
   currency: string;
   keyId: string;
+  checkoutExpiresAt?: string;
   summary?: { movie: string; theatre: string; seats: string[]; totalAmount: number };
 };
 type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
@@ -32,6 +33,7 @@ type Props = {
   showSeatIds: string[];
   authToken: string;
   onComplete: (bookingCode: string) => void;
+  onHoldExtended?: (expiresAt: string) => void;
   onError: (message: string) => void;
 };
 
@@ -55,7 +57,7 @@ function loadRazorpay(): Promise<boolean> {
   });
 }
 
-export default function CheckoutButton({ showId, showSeatIds, authToken, onComplete, onError }: Props) {
+export default function CheckoutButton({ showId, showSeatIds, authToken, onComplete, onHoldExtended, onError }: Props) {
   const [loading, setLoading] = useState(false);
 
   async function startCheckout() {
@@ -85,6 +87,7 @@ export default function CheckoutButton({ showId, showSeatIds, authToken, onCompl
       }
 
       const order = payload.data;
+      if (order.checkoutExpiresAt) onHoldExtended?.(order.checkoutExpiresAt);
       const checkout = new window.Razorpay({
         key: order.keyId,
         amount: order.amount,
