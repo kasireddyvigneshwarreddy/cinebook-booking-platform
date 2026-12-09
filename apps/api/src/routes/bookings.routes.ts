@@ -93,6 +93,7 @@ router.post('/', requireAuth, validateBody(createBookingSchema), async (req: Aut
       notes: { userId: req.user!.id, showId },
     });
 
+    const checkoutExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
     const booking = await prisma.$transaction(async (tx) => {
       const stillHeld = await tx.showSeat.count({
         where: {
@@ -106,6 +107,10 @@ router.post('/', requireAuth, validateBody(createBookingSchema), async (req: Aut
       if (stillHeld !== uniqueSeatIds.length) {
         throw new ConflictError('Your seat hold expired while checkout was starting. Please try again.');
       }
+      await tx.showSeat.updateMany({
+        where: { showId, id: { in: uniqueSeatIds }, status: 'LOCKED', lockedByUserId: req.user!.id },
+        data: { lockedUntil: checkoutExpiresAt },
+      });
 
       return tx.booking.create({
         data: {
@@ -151,6 +156,7 @@ router.post('/', requireAuth, validateBody(createBookingSchema), async (req: Aut
         currency: order.currency,
         keyId: env.razorpayKeyId,
         status: booking.status,
+        checkoutExpiresAt: checkoutExpiresAt.toISOString(),
         summary: {
           movie: show.movie.title,
           theatre: show.screen.theatre.name,
