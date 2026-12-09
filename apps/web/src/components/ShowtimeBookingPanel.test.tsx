@@ -3,6 +3,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ShowtimeBookingPanel from './ShowtimeBookingPanel.js';
 
+vi.mock('socket.io-client', () => ({ io: vi.fn(() => ({ emit: vi.fn(), on: vi.fn(), off: vi.fn(), disconnect: vi.fn() })) }));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -24,7 +26,7 @@ describe('ShowtimeBookingPanel', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: [show] }) })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { seats } }) }));
     const user = userEvent.setup();
-    render(<ShowtimeBookingPanel movieId="movie-1" />);
+    render(<ShowtimeBookingPanel movieId="movie-1" authToken="" onRequestSignIn={vi.fn()} />);
     await user.click(await screen.findByRole('button', { name: /cineplex central/i }));
     const availableSeat = await screen.findByRole('button', { name: /seat a1/i });
     expect(screen.getByRole('button', { name: /seat a2/i })).toBeDisabled();
@@ -36,7 +38,7 @@ describe('ShowtimeBookingPanel', () => {
 
   it('shows an empty state when there are no upcoming showtimes', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) }));
-    render(<ShowtimeBookingPanel movieId="movie-2" />);
+    render(<ShowtimeBookingPanel movieId="movie-2" authToken="" onRequestSignIn={vi.fn()} />);
     expect(await screen.findByText(/no upcoming showtimes/i)).toBeInTheDocument();
   });
 });
