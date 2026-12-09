@@ -30,7 +30,7 @@ describe('ShowtimeBookingPanel', () => {
     expect(screen.getByRole('button', { name: /seat a2/i })).toBeDisabled();
     await user.click(availableSeat);
     expect(availableSeat).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('₹160')).toBeInTheDocument();
+    expect(screen.getByText('₹160', { selector: 'strong' })).toBeInTheDocument();
     expect(screen.getByText(/1 seat selected/i)).toBeInTheDocument();
   });
 
