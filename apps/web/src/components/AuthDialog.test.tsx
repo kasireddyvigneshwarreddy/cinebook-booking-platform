@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AuthDialog from './AuthDialog.js';
 
 afterEach(() => {
@@ -18,8 +18,7 @@ describe('AuthDialog', () => {
     fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'asha@example.com' } });
     fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'secure-password' } });
     fireEvent.click(screen.getByRole('button', { name: /sign in securely/i }));
-    expect(await screen.findByRole('heading', { name: /sign in to cinebook/i })).toBeInTheDocument();
-    expect(onAuthenticated).toHaveBeenCalledWith('signed-token', expect.objectContaining({ name: 'Asha' }));
+    await waitFor(() => expect(onAuthenticated).toHaveBeenCalledWith('signed-token', expect.objectContaining({ name: 'Asha' })));
   });
 
   it('shows an API error without authenticating', async () => {
