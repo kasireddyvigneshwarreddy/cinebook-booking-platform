@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 type CheckoutOrder = {
   bookingId: string;
@@ -59,11 +59,16 @@ function loadRazorpay(): Promise<boolean> {
 
 export default function CheckoutButton({ showId, showSeatIds, authToken, onComplete, onHoldExtended, onError }: Props) {
   const [loading, setLoading] = useState(false);
+  const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   async function startCheckout() {
     if (loading || showSeatIds.length === 0) return;
     setLoading(true);
     try {
+      const fingerprint = `${showId}:${[...showSeatIds].sort().join(',')}`;
+      if (idempotencyRef.current?.fingerprint !== fingerprint) {
+        idempotencyRef.current = { fingerprint, key: crypto.randomUUID() };
+      }
       const response = await fetch('/api/bookings', {
         method: 'POST',
         headers: {
@@ -73,7 +78,7 @@ export default function CheckoutButton({ showId, showSeatIds, authToken, onCompl
         body: JSON.stringify({
           showId,
           showSeatIds,
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: idempotencyRef.current.key,
         }),
       });
       const payload = await response.json() as { success: boolean; data?: CheckoutOrder; error?: { message?: string } };
