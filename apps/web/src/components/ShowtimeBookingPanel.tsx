@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
+import CheckoutButton from './CheckoutButton.js';
 import { CalendarDays, Clock3, MapPin, Armchair } from 'lucide-react';
 
 type Show = {
@@ -31,6 +32,7 @@ export default function ShowtimeBookingPanel({ movieId, authToken, onRequestSign
   const [locking, setLocking] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [confirmedBookingCode, setConfirmedBookingCode] = useState('');
 
   async function refreshSeats(showId: string) {
     const response = await fetch(`/api/shows/${encodeURIComponent(showId)}/seats`);
@@ -105,6 +107,7 @@ export default function ShowtimeBookingPanel({ movieId, authToken, onRequestSign
     setSeats([]);
     setError('');
     setNotice('');
+    setConfirmedBookingCode('');
     setLoadingSeats(true);
     try {
       await refreshSeats(show.id);
@@ -207,6 +210,7 @@ export default function ShowtimeBookingPanel({ movieId, authToken, onRequestSign
         ))}</div>}
       {error && <p className="booking-error" role="alert">{error}</p>}
       {notice && <p className="booking-notice" role="status">{notice}</p>}
+      {confirmedBookingCode && <p className="booking-confirmation" role="status">Booking reference: <strong>{confirmedBookingCode}</strong></p>}
       {selectedShow && <div className="seat-selection">
         <div className="seat-venue"><MapPin size={15} /><div><strong>{selectedShow.screen.theatre.name}</strong><span>{selectedShow.screen.theatre.address}</span></div><span><Clock3 size={14} /> {new Date(selectedShow.startTime).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
         {loadingSeats ? <p className="booking-muted" role="status">Loading seat map…</p> : seats.length === 0 ? <p className="booking-muted">Seat layout is not available for this show.</p> : <>
@@ -216,7 +220,7 @@ export default function ShowtimeBookingPanel({ movieId, authToken, onRequestSign
           <div className="seat-category-prices"><span><i className="seat-dot silver" /> Silver <b>{money(selectedShow.silverPrice)}</b></span><span><i className="seat-dot gold" /> Gold <b>{money(selectedShow.goldPrice)}</b></span><span><i className="seat-dot premium" /> Premium <b>{money(selectedShow.premiumPrice)}</b></span></div>
           <div className="seat-summary"><div><strong>{lockedSeats.length ? `${lockedSeats.length} seats held` : `${selectedSeats.length} seat${selectedSeats.length === 1 ? '' : 's'} selected`}</strong><span>{lockedSeats.length ? `Hold expires in ${formatTime(secondsRemaining)}` : selectedSeats.length ? 'Select “Lock seats” to reserve these seats temporarily.' : 'Choose up to 10 available seats.'}</span></div><strong>{money(total)}</strong></div>
           <div className="seat-actions">
-            {lockedSeats.length ? <><span className="lock-countdown" role="timer">Time left: {formatTime(secondsRemaining)}</span><button type="button" className="secondary-button" onClick={() => void releaseSeats()} disabled={locking}>Release seats</button></>
+            {lockedSeats.length ? <><span className="lock-countdown" role="timer">Time left: {formatTime(secondsRemaining)}</span><CheckoutButton showId={selectedShow.id} showSeatIds={lockedSeats} authToken={authToken} onComplete={(bookingCode) => { setConfirmedBookingCode(bookingCode); setLockedSeats([]); setLockedUntil(null); setSelectedSeats([]); setNotice('Booking confirmed! Your reference is ' + bookingCode + '.'); void refreshSeats(selectedShow.id); }} onError={(message) => setError(message)} /><button type="button" className="secondary-button" onClick={() => void releaseSeats()} disabled={locking}>Release seats</button></>
               : <button type="button" className="primary-button" onClick={() => void lockSelectedSeats()} disabled={!selectedSeats.length || locking}>{locking ? 'Locking seats…' : authToken ? 'Lock seats & continue' : 'Sign in to lock seats'}</button>}
           </div>
           <p className="booking-note"><Armchair size={14} /> Seats are held for the configured checkout window. A successful hold is not yet a paid booking.</p>
