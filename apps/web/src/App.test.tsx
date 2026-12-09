@@ -6,6 +6,28 @@ import App from './App.js';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  it('opens a movie details page from a discovery card', async () => {
+    const movieSummary = {
+      id: 'movie-1', title: 'The Last Horizon', slug: 'the-last-horizon', posterUrl: '',
+      durationMins: 142, language: 'English', certificate: 'U/A', ratingAvg: 8.4,
+      genres: [{ name: 'Adventure' }],
+    };
+    const movieDetails = {
+      ...movieSummary, synopsis: 'A pilot discovers a new world beyond the stars.',
+      bannerUrl: null, trailerUrl: null, formats: ['2D'], releaseDate: '2026-11-20T00:00:00.000Z',
+      status: 'NOW_SHOWING', ratingCount: 125, genres: [{ id: 'genre-1', name: 'Adventure' }],
+      cast: [], reviews: [],
+    };
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: [movieSummary] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: movieDetails }) }));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /view movie/i }));
+    expect(await screen.findByRole('heading', { name: 'The Last Horizon' })).toBeInTheDocument();
+    expect(screen.getByText(/pilot discovers a new world/i)).toBeInTheDocument();
+  });
+
 });
 
 describe('CineBook customer discovery', () => {
