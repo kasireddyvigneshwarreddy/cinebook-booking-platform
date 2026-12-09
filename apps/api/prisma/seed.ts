@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import * as bcrypt from 'bcryptjs';
 import { PrismaClient, RoleName, SeatCategory } from '@prisma/client';
 import { SUPPORTED_CITIES } from '@cinebook/shared';
 
