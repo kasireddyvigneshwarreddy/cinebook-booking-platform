@@ -1,0 +1,25 @@
+{
+  "name": "cinebook-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CineBook - Full-Stack Movie & Event Ticket Booking Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@cinebook/api",
+    "dev:web": "npm run dev --workspace=@cinebook/web",
+    "build": "npm run build --workspaces --if-present",
+    "build:shared": "npm run build --workspace=@cinebook/shared",
+    "build:api": "npm run build --workspace=@cinebook/api",
+    "build:web": "npm run build --workspace=@cinebook/web",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
