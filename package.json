@@ -18,8 +18,14 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present"
   },
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node@^4.70.1"
+  },
   "engines": {
     "node": ">=20.0.0",
     "npm": ">=10.0.0"
+  },
+  "devDependencies": {
+    "rollup": "npm:@rollup/wasm-node@^4.70.1"
   }
 }
