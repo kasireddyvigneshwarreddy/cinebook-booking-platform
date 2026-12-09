@@ -25,7 +25,7 @@ describe('MovieDetailsPage', () => {
       ok: true,
       json: async () => ({ success: true, data: movie }),
     }));
-    render(<MovieDetailsPage slug="the-last-horizon" onBack={vi.fn()} />);
+    render(<MovieDetailsPage slug="the-last-horizon" onBack={vi.fn()} authToken="" onRequestSignIn={vi.fn()} />);
     expect(await screen.findByRole('heading', { name: 'The Last Horizon' })).toBeInTheDocument();
     expect(screen.getByText(/pilot discovers a new world/i)).toBeInTheDocument();
     expect(screen.getByText('Alex Morgan')).toBeInTheDocument();
@@ -37,7 +37,7 @@ describe('MovieDetailsPage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
     const onBack = vi.fn();
     const user = userEvent.setup();
-    render(<MovieDetailsPage slug="missing-movie" onBack={onBack} />);
+    render(<MovieDetailsPage slug="missing-movie" onBack={onBack} authToken="" onRequestSignIn={vi.fn()} />);
     expect(await screen.findByText(/could not find this movie/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /back to movies/i }));
     expect(onBack).toHaveBeenCalledOnce();
