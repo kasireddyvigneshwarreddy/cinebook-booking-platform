@@ -1,6 +1,11 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { AuthenticatedRequest, requireAuth } from '../middleware/auth.js';
+import { validateBody } from '../middleware/validate.js';
+import { lockShowSeats, unlockShowSeats } from '../services/seatLock.service.js';
+import { emitSeatUpdate } from '../socket/index.js';
 import { NotFoundError } from '../utils/errors.js';
 import { paramStr } from '../utils/params.js';
 
@@ -140,5 +145,53 @@ router.get('/:id/seats', async (req, res, next) => {
     return next(err);
   }
 });
+
+const seatIdsSchema = z.object({
+  showSeatIds: z.array(z.string().uuid()).min(1).max(10),
+});
+
+router.post(
+  '/:id/lock',
+  requireAuth,
+  validateBody(seatIdsSchema),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const showId = paramStr(req.params.id);
+      const result = await lockShowSeats(showId, req.body.showSeatIds, req.user!.id);
+
+      emitSeatUpdate(showId, {
+        action: 'LOCKED',
+        seatIds: result.lockedSeatIds,
+        userId: result.userId,
+        lockedUntil: result.lockedUntil,
+      });
+
+      return res.json({ success: true, data: result });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.post(
+  '/:id/unlock',
+  requireAuth,
+  validateBody(seatIdsSchema),
+  async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const showId = paramStr(req.params.id);
+      const result = await unlockShowSeats(showId, req.body.showSeatIds, req.user!.id);
+
+      emitSeatUpdate(showId, {
+        action: 'UNLOCKED',
+        seatIds: result.unlockedSeatIds,
+      });
+
+      return res.json({ success: true, data: result });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 export const showsRouter = router;
