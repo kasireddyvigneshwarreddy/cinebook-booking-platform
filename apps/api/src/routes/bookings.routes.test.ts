@@ -94,6 +94,28 @@ describe('Booking checkout routes', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('rejects invalid booking history pagination values', async () => {
+    const response = await request(app).get('/api/bookings/mine?page=0&limit=500');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toMatch(/limit must be between 1 and 100/i);
+    expect(prisma.booking.findMany).not.toHaveBeenCalled();
+  });
+
+  it('applies the requested page and limit to booking history', async () => {
+    vi.mocked(prisma.booking.findMany).mockResolvedValueOnce([] as never);
+
+    const response = await request(app).get('/api/bookings/mine?page=3&limit=5');
+
+    expect(response.status).toBe(200);
+    expect(response.body.meta).toEqual({ page: 3, limit: 5, hasMore: false });
+    expect(prisma.booking.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: 'customer-1' },
+      skip: 10,
+      take: 5,
+    }));
+  });
+
   it('returns the signed-in customer booking history', async () => {
     vi.mocked(prisma.booking.findMany).mockResolvedValueOnce([] as never);
 
