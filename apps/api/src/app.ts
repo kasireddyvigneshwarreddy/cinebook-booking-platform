@@ -6,6 +6,9 @@ import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 import { authRouter } from './routes/auth.routes.js';
+import { publicMetaRouter } from './routes/cities.routes.js';
+import { moviesRouter } from './routes/movies.routes.js';
+import { engagementRouter } from './routes/reviews.routes.js';
 
 export function createApp() {
   const app = express();
@@ -43,6 +46,9 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRouter);
+  app.use('/api', publicMetaRouter);
+  app.use('/api/movies', moviesRouter);
+  app.use('/api', engagementRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
