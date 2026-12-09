@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/socket.io': { target: 'http://localhost:4000', changeOrigin: true, ws: true },
       '/api': {
         target: 'http://localhost:4000',
         changeOrigin: true,
