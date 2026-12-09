@@ -9,6 +9,8 @@ import { authRouter } from './routes/auth.routes.js';
 import { publicMetaRouter } from './routes/cities.routes.js';
 import { moviesRouter } from './routes/movies.routes.js';
 import { engagementRouter } from './routes/reviews.routes.js';
+import { showsRouter } from './routes/shows.routes.js';
+import { theatresRouter } from './routes/theatres.routes.js';
 
 export function createApp() {
   const app = express();
@@ -48,6 +50,8 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api', publicMetaRouter);
   app.use('/api/movies', moviesRouter);
+  app.use('/api/theatres', theatresRouter);
+  app.use('/api/shows', showsRouter);
   app.use('/api', engagementRouter);
 
   app.use(notFoundHandler);
