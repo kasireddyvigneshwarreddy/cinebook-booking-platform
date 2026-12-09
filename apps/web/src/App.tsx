@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import MovieDetailsPage from './components/MovieDetailsPage.js';
 import AuthDialog from './components/AuthDialog.js';
+import BookingHistoryPanel from './components/BookingHistoryPanel.js';
 import { CalendarDays, ChevronDown, Clapperboard, MapPin, Search, Ticket, UserRound } from 'lucide-react';
 import { SUPPORTED_CITIES } from '@cinebook/shared';
 
@@ -34,6 +35,7 @@ export default function App() {
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('cinebook-auth-token') || '');
   const [authUserName, setAuthUserName] = useState(() => localStorage.getItem('cinebook-user-name') || '');
   const [showAuthDialog, setShowAuthDialog] = useState(false);
+  const [showBookingHistory, setShowBookingHistory] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -72,7 +74,7 @@ export default function App() {
         <nav className="main-nav" aria-label="Main navigation"><a className="active" href="#movies">Movies</a><a href="#events">Events</a><a href="#offers">Offers</a></nav>
         <div className="header-actions">
           <label className="city-picker"><MapPin size={16} /><select aria-label="Choose city" value={city} onChange={(event) => setCity(event.target.value)}>{SUPPORTED_CITIES.map((item) => <option key={item.slug} value={item.name}>{item.name}</option>)}</select><ChevronDown size={14} /></label>
-          <button className="icon-button" aria-label="Account" onClick={() => setShowAuthDialog(true)}><UserRound size={19} /></button>
+          <button className="icon-button" aria-label="Account" onClick={() => authToken ? setShowBookingHistory(true) : setShowAuthDialog(true)}><UserRound size={19} /></button>
           <button className="sign-in" onClick={() => {
             if (authToken) {
               localStorage.removeItem('cinebook-auth-token');
@@ -97,6 +99,7 @@ export default function App() {
 
         <section className="event-strip" id="events"><div><span className="eyebrow">MORE THAN MOVIES</span><h2>Make memories<br />beyond the screen.</h2><p>Concerts, comedy, sports, theatre and the moments in between.</p></div><a href="#offers" className="secondary-button">Explore live events <span>↗</span></a></section>
       </main>
+      {showBookingHistory && authToken && <BookingHistoryPanel authToken={authToken} onClose={() => setShowBookingHistory(false)} />}
       {showAuthDialog && <AuthDialog onClose={() => setShowAuthDialog(false)} onAuthenticated={(token, user) => {
         localStorage.setItem('cinebook-auth-token', token);
         localStorage.setItem('cinebook-user-name', user.name);
