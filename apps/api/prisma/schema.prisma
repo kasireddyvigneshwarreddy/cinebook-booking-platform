@@ -22,6 +22,25 @@ enum NotificationType {
   SYSTEM
 }
 
+enum MovieStatus {
+  NOW_SHOWING
+  UPCOMING
+  ARCHIVED
+}
+
+enum SeatCategory {
+  SILVER
+  GOLD
+  PREMIUM
+}
+
+enum ShowSeatStatus {
+  AVAILABLE
+  LOCKED
+  BOOKED
+  BLOCKED
+}
+
 model Role {
   id          String   @id @default(uuid())
   name        RoleName @unique
@@ -48,6 +67,9 @@ model User {
   resetTokenHash      String?
   resetTokenExpiresAt DateTime?
   isActive            Boolean   @default(true)
+  preferredCity       City?            @relation(fields: [preferredCityId], references: [id], onDelete: SetNull)
+  managedTheatres     TheatreManager[]
+  lockedShowSeats     ShowSeat[]       @relation("LockedShowSeats")
   notifications       Notification[]
   activityLogs        ActivityLog[]
   createdAt           DateTime  @default(now())
@@ -55,6 +77,179 @@ model User {
 
   @@index([roleId])
   @@index([email])
+}
+
+model City {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  state     String
+  slug      String    @unique
+  isActive  Boolean   @default(true)
+  theatres  Theatre[]
+  users     User[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([slug])
+}
+
+model Genre {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  slug      String   @unique
+  movies    Movie[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Movie {
+  id           String      @id @default(uuid())
+  title        String
+  slug         String      @unique
+  synopsis     String
+  posterUrl    String
+  bannerUrl    String?
+  trailerUrl   String?
+  durationMins Int
+  language     String
+  formats      String[]    @default(["2D"])
+  certificate  String
+  releaseDate  DateTime
+  status       MovieStatus @default(NOW_SHOWING)
+  isTrending   Boolean     @default(false)
+  isFeatured   Boolean     @default(false)
+  ratingAvg    Float       @default(0)
+  ratingCount  Int         @default(0)
+  genres       Genre[]
+  cast         Cast[]
+  shows        Show[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([status, isTrending])
+  @@index([status, isFeatured])
+  @@index([language])
+}
+
+model Cast {
+  id            String   @id @default(uuid())
+  movieId       String
+  movie         Movie    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  name          String
+  roleType      String   @default("ACTOR")
+  characterName String?
+  imageUrl      String?
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@index([movieId, sortOrder])
+}
+
+model Theatre {
+  id         String           @id @default(uuid())
+  name       String
+  slug       String           @unique
+  address    String
+  cityId     String
+  city       City             @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  amenities  String[]         @default([])
+  latitude   Float?
+  longitude  Float?
+  isActive   Boolean          @default(true)
+  screens    Screen[]
+  managers   TheatreManager[]
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@index([cityId, isActive])
+}
+
+model TheatreManager {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theatreId String
+  theatre   Theatre  @relation(fields: [theatreId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, theatreId])
+  @@index([theatreId])
+}
+
+model Screen {
+  id           String   @id @default(uuid())
+  theatreId    String
+  theatre      Theatre  @relation(fields: [theatreId], references: [id], onDelete: Cascade)
+  name         String
+  screenNumber Int
+  capacity     Int
+  soundSystem  String?
+  format       String   @default("2D")
+  seats        Seat[]
+  shows        Show[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([theatreId, screenNumber])
+  @@index([theatreId])
+}
+
+model Seat {
+  id         String       @id @default(uuid())
+  screenId   String
+  screen     Screen       @relation(fields: [screenId], references: [id], onDelete: Cascade)
+  rowLabel   String
+  seatNumber Int
+  code       String
+  category   SeatCategory
+  basePrice  Float        @default(180)
+  isActive   Boolean      @default(true)
+  showSeats  ShowSeat[]
+  createdAt  DateTime     @default(now())
+
+  @@unique([screenId, code])
+  @@index([screenId, rowLabel, seatNumber])
+}
+
+model Show {
+  id           String     @id @default(uuid())
+  movieId      String
+  movie        Movie      @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  screenId     String
+  screen       Screen     @relation(fields: [screenId], references: [id], onDelete: Cascade)
+  startTime    DateTime
+  endTime      DateTime
+  language     String
+  format       String     @default("2D")
+  silverPrice  Float      @default(160)
+  goldPrice    Float      @default(240)
+  premiumPrice Float      @default(360)
+  isActive     Boolean    @default(true)
+  showSeats    ShowSeat[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([movieId, startTime])
+  @@index([screenId, startTime])
+}
+
+model ShowSeat {
+  id             String         @id @default(uuid())
+  showId         String
+  show           Show           @relation(fields: [showId], references: [id], onDelete: Cascade)
+  seatId         String
+  seat           Seat           @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  status         ShowSeatStatus @default(AVAILABLE)
+  price          Float
+  lockedByUserId String?
+  lockedByUser   User?          @relation("LockedShowSeats", fields: [lockedByUserId], references: [id], onDelete: SetNull)
+  lockedUntil    DateTime?
+  version        Int            @default(0)
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([showId, seatId])
+  @@index([showId, status])
+  @@index([lockedUntil])
 }
 
 model Notification {
