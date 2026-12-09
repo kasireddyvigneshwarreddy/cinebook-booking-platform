@@ -10,9 +10,9 @@ type MovieDetails = {
   releaseDate: string; status: string; ratingAvg: number; ratingCount: number;
   genres: { id: string; name: string }[]; cast: CastMember[]; reviews: MovieReview[];
 };
-type Props = { slug: string; onBack: () => void; authToken: string };
+type Props = { slug: string; onBack: () => void; authToken: string; onRequestSignIn: () => void };
 
-export default function MovieDetailsPage({ slug, onBack, authToken }: Props) {
+export default function MovieDetailsPage({ slug, onBack, authToken, onRequestSignIn }: Props) {
   const [movie, setMovie] = useState<MovieDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -56,7 +56,7 @@ export default function MovieDetailsPage({ slug, onBack, authToken }: Props) {
           {movie.trailerUrl && <a className="primary-button" href={movie.trailerUrl} target="_blank" rel="noreferrer"><PlayCircle size={17} /> Watch trailer</a>}
         </div>
       </section>
-      <ShowtimeBookingPanel movieId={movie.id} authToken={authToken} />
+      <ShowtimeBookingPanel movieId={movie.id} authToken={authToken} onRequestSignIn={onRequestSignIn} />
       <section className="detail-section"><div className="detail-section-heading"><div><span className="eyebrow">THE PEOPLE BEHIND THE STORY</span><h2>Cast & crew</h2></div><span className="detail-count"><Users size={15} /> {movie.cast.length} credits</span></div>
         {movie.cast.length ? <div className="cast-grid">{movie.cast.map((person) => <article className="cast-card" key={person.id}>{person.imageUrl ? <img src={person.imageUrl} alt={person.name} /> : <div className="cast-avatar">{person.name.slice(0, 1).toUpperCase()}</div>}<strong>{person.name}</strong><span>{person.characterName || person.roleType.replaceAll('_', ' ').toLowerCase()}</span></article>)}</div> : <p className="detail-muted">Cast information will be added soon.</p>}
       </section>
