@@ -1,0 +1,245 @@
+import crypto from 'node:crypto';
+import Razorpay from 'razorpay';
+import { Router } from 'express';
+import { z } from 'zod';
+import { env } from '../config/env.js';
+import { prisma } from '../lib/prisma.js';
+import { AuthenticatedRequest, requireAuth } from '../middleware/auth.js';
+import { validateBody } from '../middleware/validate.js';
+import { emitSeatUpdate } from '../socket/index.js';
+import { BadRequestError, ConflictError, NotFoundError } from '../utils/errors.js';
+import { paramStr } from '../utils/params.js';
+
+const router = Router();
+const createBookingSchema = z.object({
+  showId: z.string().uuid(),
+  showSeatIds: z.array(z.string().uuid()).min(1).max(10),
+  idempotencyKey: z.string().trim().min(12).max(100),
+});
+const verifyPaymentSchema = z.object({
+  razorpay_order_id: z.string().min(1),
+  razorpay_payment_id: z.string().min(1),
+  razorpay_signature: z.string().min(1),
+});
+
+function getRazorpay() {
+  if (!env.razorpayKeyId || !env.razorpayKeySecret) {
+    throw new BadRequestError('Online payments are not configured. Please contact support.');
+  }
+  return new Razorpay({ key_id: env.razorpayKeyId, key_secret: env.razorpayKeySecret });
+}
+
+function createBookingCode() {
+  return `CB${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+}
+
+router.post('/', requireAuth, validateBody(createBookingSchema), async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const { showId, showSeatIds, idempotencyKey } = req.body as z.infer<typeof createBookingSchema>;
+    const uniqueSeatIds = [...new Set(showSeatIds)];
+    if (uniqueSeatIds.length !== showSeatIds.length) {
+      throw new BadRequestError('Duplicate seats are not allowed');
+    }
+
+    const existing = await prisma.payment.findUnique({
+      where: { idempotencyKey },
+      include: { booking: true },
+    });
+    if (existing) {
+      if (existing.booking.userId !== req.user!.id) throw new ConflictError('Idempotency key is already in use');
+      return res.status(200).json({
+        success: true,
+        data: {
+          bookingId: existing.bookingId,
+          bookingCode: existing.booking.bookingCode,
+          orderId: existing.providerOrderId,
+          amount: existing.amount,
+          currency: existing.currency,
+          keyId: env.razorpayKeyId,
+          status: existing.status,
+        },
+      });
+    }
+
+    const now = new Date();
+    const seats = await prisma.showSeat.findMany({
+      where: {
+        showId,
+        id: { in: uniqueSeatIds },
+        status: 'LOCKED',
+        lockedByUserId: req.user!.id,
+        lockedUntil: { gt: now },
+      },
+      include: { seat: true, show: { include: { movie: true, screen: { include: { theatre: true } } } } },
+    });
+    if (seats.length !== uniqueSeatIds.length) {
+      throw new ConflictError('Your seat hold has expired or changed. Please select the seats again.');
+    }
+    const show = seats[0]?.show;
+    if (!show || show.startTime <= now || seats.some((seat) => seat.showId !== showId)) {
+      throw new BadRequestError('This show is no longer available for booking');
+    }
+
+    const ticketSubtotal = seats.reduce((sum, seat) => sum + seat.price, 0);
+    const convenienceFee = Math.round(ticketSubtotal * 0.025 * 100) / 100;
+    const gstAmount = Math.round(convenienceFee * 0.18 * 100) / 100;
+    const totalAmount = Math.round((ticketSubtotal + convenienceFee + gstAmount) * 100) / 100;
+    const bookingCode = createBookingCode();
+    const receipt = bookingCode.slice(0, 40);
+    const order = await getRazorpay().orders.create({
+      amount: Math.round(totalAmount * 100),
+      currency: 'INR',
+      receipt,
+      notes: { userId: req.user!.id, showId },
+    });
+
+    const booking = await prisma.$transaction(async (tx) => {
+      const stillHeld = await tx.showSeat.count({
+        where: {
+          showId,
+          id: { in: uniqueSeatIds },
+          status: 'LOCKED',
+          lockedByUserId: req.user!.id,
+          lockedUntil: { gt: new Date() },
+        },
+      });
+      if (stillHeld !== uniqueSeatIds.length) {
+        throw new ConflictError('Your seat hold expired while checkout was starting. Please try again.');
+      }
+
+      return tx.booking.create({
+        data: {
+          bookingCode,
+          userId: req.user!.id,
+          bookingType: 'MOVIE',
+          showId,
+          ticketSubtotal,
+          convenienceFee,
+          gstAmount,
+          totalAmount,
+          status: 'PENDING_PAYMENT',
+          bookingSeats: {
+            create: seats.map((seat) => ({
+              showSeatId: seat.id,
+              seatCode: seat.seat.code,
+              category: seat.seat.category,
+              price: seat.price,
+            })),
+          },
+          payment: {
+            create: {
+              provider: 'RAZORPAY',
+              providerOrderId: order.id,
+              idempotencyKey,
+              amount: totalAmount,
+              currency: 'INR',
+              status: 'CREATED',
+            },
+          },
+        },
+        include: { bookingSeats: true, payment: true },
+      });
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        bookingId: booking.id,
+        bookingCode: booking.bookingCode,
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        keyId: env.razorpayKeyId,
+        status: booking.status,
+        summary: {
+          movie: show.movie.title,
+          theatre: show.screen.theatre.name,
+          showTime: show.startTime,
+          seats: seats.map((seat) => seat.seat.code),
+          ticketSubtotal,
+          convenienceFee,
+          gstAmount,
+          totalAmount,
+        },
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/:id/verify', requireAuth, validateBody(verifyPaymentSchema), async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const bookingId = paramStr(req.params.id);
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body as z.infer<typeof verifyPaymentSchema>;
+    const booking = await prisma.booking.findFirst({
+      where: { id: bookingId, userId: req.user!.id },
+      include: { payment: true, bookingSeats: true },
+    });
+    if (!booking || !booking.payment) throw new NotFoundError('Booking checkout was not found');
+    if (booking.status === 'CONFIRMED') {
+      return res.json({ success: true, data: { bookingCode: booking.bookingCode, status: booking.status } });
+    }
+    if (booking.status !== 'PENDING_PAYMENT' || booking.payment.providerOrderId !== razorpay_order_id) {
+      throw new ConflictError('Payment order does not match this booking');
+    }
+
+    const expected = crypto.createHmac('sha256', env.razorpayKeySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex');
+    const expectedBuffer = Buffer.from(expected);
+    const receivedBuffer = Buffer.from(razorpay_signature);
+    if (expectedBuffer.length !== receivedBuffer.length || !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)) {
+      throw new BadRequestError('Payment signature verification failed');
+    }
+
+    const seatIds = booking.bookingSeats.map((seat) => seat.showSeatId);
+    await prisma.$transaction(async (tx) => {
+      const updatedSeats = await tx.showSeat.updateMany({
+        where: {
+          id: { in: seatIds },
+          showId: booking.showId!,
+          status: 'LOCKED',
+          lockedByUserId: req.user!.id,
+          lockedUntil: { gt: new Date() },
+        },
+        data: { status: 'BOOKED', lockedByUserId: null, lockedUntil: null, version: { increment: 1 } },
+      });
+      if (updatedSeats.count !== seatIds.length) {
+        throw new ConflictError('Seat hold expired before payment confirmation. Contact support with your payment reference.');
+      }
+      await tx.payment.update({
+        where: { bookingId },
+        data: { providerPaymentId: razorpay_payment_id, providerSignature: razorpay_signature, status: 'CAPTURED' },
+      });
+      await tx.booking.update({
+        where: { id: bookingId },
+        data: { status: 'CONFIRMED', qrPayload: `CINEBOOK:${booking.bookingCode}:${crypto.randomUUID()}` },
+      });
+    });
+
+    emitSeatUpdate(booking.showId!, { action: 'BOOKED', seatIds });
+    return res.json({ success: true, data: { bookingCode: booking.bookingCode, status: 'CONFIRMED' } });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/mine', requireAuth, async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const bookings = await prisma.booking.findMany({
+      where: { userId: req.user!.id },
+      include: {
+        show: { include: { movie: true, screen: { include: { theatre: { include: { city: true } } } } } },
+        bookingSeats: true,
+        payment: { select: { status: true, amount: true, currency: true, providerPaymentId: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return res.json({ success: true, data: bookings });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+export const bookingsRouter = router;
