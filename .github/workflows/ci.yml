@@ -1,0 +1,52 @@
+name: CineBook CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cinebook_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate --workspace=@cinebook/api --if-present
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cinebook_test?schema=public
+
+      - name: Typecheck workspaces
+        run: npm run typecheck
+
+      - name: Run automated tests
+        run: npm test
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cinebook_test?schema=public
+          JWT_SECRET: ci-test-jwt-secret-cinebook-32chars
+
+      - name: Build production bundles
+        run: npm run build
