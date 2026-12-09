@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma.js';
 import { AuthenticatedRequest, requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { emitSeatUpdate } from '../socket/index.js';
+import { sendBookingConfirmationEmail } from '../services/email.service.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../utils/errors.js';
 import { paramStr } from '../utils/params.js';
 
@@ -180,7 +181,12 @@ router.post('/:id/verify', requireAuth, validateBody(verifyPaymentSchema), async
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body as z.infer<typeof verifyPaymentSchema>;
     const booking = await prisma.booking.findFirst({
       where: { id: bookingId, userId: req.user!.id },
-      include: { payment: true, bookingSeats: true },
+      include: {
+        payment: true,
+        bookingSeats: true,
+        user: { select: { name: true, email: true } },
+        show: { include: { movie: true, screen: { include: { theatre: true } } } },
+      },
     });
     if (!booking || !booking.payment) throw new NotFoundError('Booking checkout was not found');
     if (booking.status === 'CONFIRMED') {
@@ -231,6 +237,24 @@ router.post('/:id/verify', requireAuth, validateBody(verifyPaymentSchema), async
     });
 
     emitSeatUpdate(booking.showId!, { action: 'BOOKED', seatIds });
+
+    if (booking.show) {
+      try {
+        await sendBookingConfirmationEmail({
+          to: booking.user.email,
+          name: booking.user.name,
+          bookingCode: booking.bookingCode,
+          title: booking.show.movie.title,
+          venue: booking.show.screen.theatre.name,
+          showTime: booking.show.startTime.toISOString(),
+          seatsLabel: booking.bookingSeats.map((seat) => seat.seatCode).join(', '),
+          totalAmount: booking.totalAmount,
+        });
+      } catch (emailError) {
+        console.warn('[BookingEmail] Confirmation email could not be delivered:', emailError);
+      }
+    }
+
     return res.json({ success: true, data: { bookingCode: booking.bookingCode, status: 'CONFIRMED' } });
   } catch (err) {
     return next(err);
