@@ -42,7 +42,8 @@ describe('CineBook customer discovery', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: movieDetails }) }));
     const user = userEvent.setup();
     render(<App />);
-    await user.click(await screen.findByRole('button', { name: /view movie/i }));
+    const viewMovieActions = await screen.findAllByRole('button', { name: /view movie/i });
+    await user.click(viewMovieActions[viewMovieActions.length - 1]);
     expect(await screen.findByRole('heading', { name: 'The Last Horizon' })).toBeInTheDocument();
     expect(screen.getByText(/pilot discovers a new world/i)).toBeInTheDocument();
   });
