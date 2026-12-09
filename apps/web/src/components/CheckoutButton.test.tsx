@@ -51,6 +51,37 @@ describe('CheckoutButton', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it('reuses the same idempotency key when checkout is retried for the same seats', async () => {
+    vi.stubGlobal('crypto', { randomUUID: vi.fn().mockReturnValue('stable-checkout-key-123') });
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true,
+        data: { bookingId: 'booking-1', bookingCode: 'CB123ABC', orderId: 'order-1', amount: 25000, currency: 'INR', keyId: 'rzp_test_key' },
+      }), { status: 201, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        success: true,
+        data: { bookingId: 'booking-1', bookingCode: 'CB123ABC', orderId: 'order-1', amount: 25000, currency: 'INR', keyId: 'rzp_test_key' },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    Object.defineProperty(window, 'Razorpay', {
+      configurable: true,
+      value: vi.fn().mockImplementation((options: { modal: { ondismiss: () => void } }) => ({
+        open: () => options.modal.ondismiss(),
+      })),
+    });
+
+    render(<CheckoutButton showId="show-1" showSeatIds={['seat-1']} authToken="token-1" onComplete={vi.fn()} onError={vi.fn()} />);
+    const button = screen.getByRole('button', { name: /proceed to payment/i });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    const firstBody = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
+    const secondBody = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
+    expect(firstBody.idempotencyKey).toBe('stable-checkout-key-123');
+    expect(secondBody.idempotencyKey).toBe(firstBody.idempotencyKey);
+  });
+
   it('shows a useful message when the booking order cannot be created', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({
       success: false,
