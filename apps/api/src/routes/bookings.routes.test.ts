@@ -52,6 +52,48 @@ describe('Booking checkout routes', () => {
     expect(prisma.payment.findUnique).not.toHaveBeenCalled();
   });
 
+  it('rejects a repeated confirmation with a different payment reference', async () => {
+    vi.mocked(prisma.booking.findFirst).mockResolvedValueOnce({
+      id: 'booking-1',
+      userId: 'customer-1',
+      bookingCode: 'CB123ABC',
+      status: 'CONFIRMED',
+      payment: { providerOrderId: 'order-original', providerPaymentId: 'payment-original' },
+      bookingSeats: [],
+    } as never);
+
+    const response = await request(app).post('/api/bookings/booking-1/verify').send({
+      razorpay_order_id: 'order-other',
+      razorpay_payment_id: 'payment-other',
+      razorpay_signature: 'invalid-signature',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/already been confirmed/i);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('returns the same booking for a matching repeated payment confirmation', async () => {
+    vi.mocked(prisma.booking.findFirst).mockResolvedValueOnce({
+      id: 'booking-1',
+      userId: 'customer-1',
+      bookingCode: 'CB123ABC',
+      status: 'CONFIRMED',
+      payment: { providerOrderId: 'order-original', providerPaymentId: 'payment-original' },
+      bookingSeats: [],
+    } as never);
+
+    const response = await request(app).post('/api/bookings/booking-1/verify').send({
+      razorpay_order_id: 'order-original',
+      razorpay_payment_id: 'payment-original',
+      razorpay_signature: 'already-verified',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual({ bookingCode: 'CB123ABC', status: 'CONFIRMED' });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('returns the signed-in customer booking history', async () => {
     vi.mocked(prisma.booking.findMany).mockResolvedValueOnce([] as never);
 
