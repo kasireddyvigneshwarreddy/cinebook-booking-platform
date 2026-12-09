@@ -1,0 +1,84 @@
+import nodemailer from 'nodemailer';
+import { env } from '../config/env.js';
+
+export interface EmailMessage {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}
+
+const isSmtpConfigured = Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
+
+const transporter = isSmtpConfigured
+  ? nodemailer.createTransport({
+      host: env.smtpHost,
+      port: env.smtpPort,
+      secure: env.smtpPort === 465,
+      auth: {
+        user: env.smtpUser,
+        pass: env.smtpPass,
+      },
+    })
+  : null;
+
+export async function sendEmail(message: EmailMessage): Promise<{ delivered: boolean; mode: 'smtp' | 'mock' }> {
+  if (!transporter) {
+    if (env.nodeEnv !== 'test') {
+      console.info(`[EmailAdapter:mock] To=${message.to} | Subject=${message.subject}`);
+    }
+    return { delivered: true, mode: 'mock' };
+  }
+
+  await transporter.sendMail({
+    from: env.emailFrom,
+    to: message.to,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
+  });
+
+  return { delivered: true, mode: 'smtp' };
+}
+
+export async function sendBookingConfirmationEmail(params: {
+  to: string;
+  name: string;
+  bookingCode: string;
+  title: string;
+  venue: string;
+  showTime: string;
+  seatsLabel: string;
+  totalAmount: number;
+}) {
+  return sendEmail({
+    to: params.to,
+    subject: `CineBook Ticket Confirmed — ${params.bookingCode}`,
+    html: `
+      <div style="font-family:Inter,sans-serif;background:#09090b;color:#ffffff;padding:24px;border-radius:12px;">
+        <h2 style="color:#dc2626;margin:0 0 12px;">CINEBOOK DIGITAL TICKET</h2>
+        <p>Hi ${params.name}, your booking <strong>${params.bookingCode}</strong> is confirmed.</p>
+        <p><strong>Show/Event:</strong> ${params.title}</p>
+        <p><strong>Venue:</strong> ${params.venue}</p>
+        <p><strong>Time:</strong> ${params.showTime}</p>
+        <p><strong>Seats/Pass:</strong> ${params.seatsLabel}</p>
+        <p><strong>Total Paid:</strong> ₹${params.totalAmount.toFixed(2)}</p>
+      </div>
+    `,
+    text: `CineBook Ticket ${params.bookingCode} confirmed for ${params.title} at ${params.venue} (${params.showTime}). Seats: ${params.seatsLabel}. Total: INR ${params.totalAmount.toFixed(2)}.`,
+  });
+}
+
+export async function sendPasswordResetEmail(to: string, name: string, resetToken: string) {
+  const resetUrl = `${env.clientUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+  return sendEmail({
+    to,
+    subject: 'Reset your CineBook password',
+    html: `
+      <p>Hi ${name},</p>
+      <p>Use the link below to reset your CineBook password (valid for 1 hour):</p>
+      <p><a href="${resetUrl}">${resetUrl}</a></p>
+    `,
+    text: `Reset your CineBook password using this link: ${resetUrl}`,
+  });
+}
