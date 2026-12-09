@@ -184,6 +184,12 @@ router.post('/:id/verify', requireAuth, validateBody(verifyPaymentSchema), async
     });
     if (!booking || !booking.payment) throw new NotFoundError('Booking checkout was not found');
     if (booking.status === 'CONFIRMED') {
+      if (
+        booking.payment.providerOrderId !== razorpay_order_id ||
+        booking.payment.providerPaymentId !== razorpay_payment_id
+      ) {
+        throw new ConflictError('This booking has already been confirmed with a different payment reference');
+      }
       return res.json({ success: true, data: { bookingCode: booking.bookingCode, status: booking.status } });
     }
     if (booking.status !== 'PENDING_PAYMENT' || booking.payment.providerOrderId !== razorpay_order_id) {
