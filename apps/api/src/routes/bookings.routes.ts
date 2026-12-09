@@ -239,8 +239,18 @@ router.post('/:id/verify', requireAuth, validateBody(verifyPaymentSchema), async
 
 router.get('/mine', requireAuth, async (req: AuthenticatedRequest, res, next) => {
   try {
+    const pagination = z.object({
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(100).default(20),
+    }).safeParse(req.query);
+    if (!pagination.success) {
+      throw new BadRequestError('Page must be a positive integer and limit must be between 1 and 100');
+    }
+    const { page, limit } = pagination.data;
     const bookings = await prisma.booking.findMany({
       where: { userId: req.user!.id },
+      skip: (page - 1) * limit,
+      take: limit,
       include: {
         show: { include: { movie: true, screen: { include: { theatre: { include: { city: true } } } } } },
         bookingSeats: true,
@@ -248,7 +258,11 @@ router.get('/mine', requireAuth, async (req: AuthenticatedRequest, res, next) =>
       },
       orderBy: { createdAt: 'desc' },
     });
-    return res.json({ success: true, data: bookings });
+    return res.json({
+      success: true,
+      data: bookings,
+      meta: { page, limit, hasMore: bookings.length === limit },
+    });
   } catch (err) {
     return next(err);
   }
