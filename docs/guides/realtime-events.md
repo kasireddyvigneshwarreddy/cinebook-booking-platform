@@ -16,3 +16,8 @@ The database remains the source of truth. Socket events are notifications that s
 
 ## Failure behavior
 If real-time delivery is unavailable, keep the seat map usable through API refreshes and display a non-blocking connection status. Never let a socket event bypass server-side seat-lock validation.
+
+## Related guides
+- [Seat locking](seat-locking.md)
+- [Booking flow](booking-flow.md)
+- [Testing strategy](testing-guide.md)
