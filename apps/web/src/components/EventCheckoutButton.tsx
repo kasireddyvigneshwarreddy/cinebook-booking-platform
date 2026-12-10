@@ -9,22 +9,7 @@ type EventCheckoutOrder = {
   keyId: string;
 };
 type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
-type RazorpayOptions = {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  handler: (result: RazorpayResult) => void | Promise<void>;
-  modal: { ondismiss: () => void };
-  theme: { color: string };
-};
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayOptions) => { open: () => void };
-  }
-}
+type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 
 type Props = {
   eventId: string;
