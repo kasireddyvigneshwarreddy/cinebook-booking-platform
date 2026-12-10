@@ -16,3 +16,8 @@ Dismissing the provider modal resets loading state. Errors are passed to the par
 
 ## Accessibility
 Keep the button disabled while processing or when no seats are selected, and preserve clear button text that communicates the current action.
+
+## Related guides
+- [Booking flow](booking-flow.md)
+- [Payment verification](payments.md)
+- [Booking history UI](booking-history-ui.md)
