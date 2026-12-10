@@ -20,3 +20,8 @@ The API workspace exposes build, typecheck, test, Prisma generate, migrate, push
 
 ## Safe practices
 Use local-only credentials, never commit environment files, and avoid running destructive schema commands against shared databases. Verify the active workspace before running package commands.
+
+## Related guides
+- [Environment configuration](environment-config.md)
+- [Database operations](database-operations.md)
+- [Testing strategy](testing-guide.md)
