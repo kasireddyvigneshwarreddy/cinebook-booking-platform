@@ -49,6 +49,37 @@ describe('Reviews and wishlist routes', () => {
     });
   });
 
+  it('creates or updates a review and refreshes the movie rating aggregate atomically', async () => {
+    const savedReview = { id: 'review-1', rating: 5, comment: 'Excellent film' };
+    vi.mocked(prisma.movie.findUnique).mockResolvedValueOnce({ id: 'movie-1' } as never);
+    tx.review.upsert.mockResolvedValueOnce(savedReview);
+    tx.review.aggregate.mockResolvedValueOnce({ _avg: { rating: 4.55 }, _count: { _all: 12 } });
+    tx.movie.update.mockResolvedValueOnce({ id: 'movie-1', ratingAvg: 4.6, ratingCount: 12 });
+
+    const response = await request(app).post('/api/movies/movie-1/reviews').send({
+      rating: 5,
+      title: 'Worth watching',
+      comment: 'Excellent film',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data).toEqual(savedReview);
+    expect(tx.review.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId_movieId: { userId: 'customer-1', movieId: 'movie-1' } },
+      update: { rating: 5, title: 'Worth watching', comment: 'Excellent film' },
+      create: expect.objectContaining({ userId: 'customer-1', movieId: 'movie-1' }),
+    }));
+    expect(tx.review.aggregate).toHaveBeenCalledWith({
+      where: { movieId: 'movie-1' },
+      _avg: { rating: true },
+      _count: { _all: true },
+    });
+    expect(tx.movie.update).toHaveBeenCalledWith({
+      where: { id: 'movie-1' },
+      data: { ratingAvg: 4.6, ratingCount: 12 },
+    });
+  });
+
   it('returns not found when a review targets a missing movie', async () => {
     vi.mocked(prisma.movie.findUnique).mockResolvedValueOnce(null);
 
