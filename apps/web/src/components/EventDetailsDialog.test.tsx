@@ -65,7 +65,7 @@ describe('EventDetailsDialog', () => {
 
   it('restores focus to the previously focused element when closed', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
-    const view = render(<button type="button">Open event details</button>);
+    const view = render(<><button type="button">Open event details</button></>);
     const opener = screen.getByRole('button', { name: 'Open event details' });
     opener.focus();
     view.rerender(
@@ -74,7 +74,7 @@ describe('EventDetailsDialog', () => {
         <EventDetailsDialog slug="summer-music-festival" onClose={vi.fn()} />
       </>
     );
-    view.unmount();
+    view.rerender(<><button type="button">Open event details</button></>);
     expect(opener).toHaveFocus();
   });
 
