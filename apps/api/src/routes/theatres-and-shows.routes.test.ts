@@ -195,4 +195,47 @@ describe('Theatres and shows routes', () => {
     expect(prisma.showSeat.findMany).not.toHaveBeenCalled();
   });
 
+
+  it('ignores malformed show dates without producing an invalid date range', async () => {
+    vi.mocked(prisma.show.findMany).mockResolvedValueOnce([] as never);
+
+    const response = await request(app).get('/api/shows?date=not-a-date');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([]);
+    const query = vi.mocked(prisma.show.findMany).mock.calls[0][0];
+    expect(query.where).toEqual(expect.objectContaining({
+      isActive: true,
+      startTime: { gte: expect.any(Date) },
+    }));
+    expect(query.where).not.toHaveProperty('startTime.lte');
+  });
+
+  it('returns an ISO timestamp for a seat that is currently locked', async () => {
+    const lockedUntil = new Date('2026-12-20T12:30:00.000Z');
+    vi.mocked(prisma.show.findUnique).mockResolvedValueOnce({ id: 'show-2' } as never);
+    vi.mocked(prisma.showSeat.updateMany).mockResolvedValueOnce({ count: 0 } as never);
+    vi.mocked(prisma.showSeat.findMany).mockResolvedValueOnce([
+      {
+        id: 'show-seat-2',
+        seatId: 'seat-2',
+        price: 300,
+        status: 'LOCKED',
+        lockedByUserId: 'user-1',
+        lockedUntil,
+        seat: { rowLabel: 'B', seatNumber: 4, code: 'B4', category: 'STANDARD' },
+      },
+    ] as never);
+
+    const response = await request(app).get('/api/shows/show-2/seats');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.seats[0]).toMatchObject({
+      showSeatId: 'show-seat-2',
+      status: 'LOCKED',
+      lockedByUserId: 'user-1',
+      lockedUntil: lockedUntil.toISOString(),
+    });
+  });
+
 });
