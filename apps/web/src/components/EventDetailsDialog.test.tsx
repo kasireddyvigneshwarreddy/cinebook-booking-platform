@@ -1,0 +1,55 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import EventDetailsDialog from './EventDetailsDialog.js';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const detail = {
+  id: 'event-1',
+  title: 'Summer Music Festival',
+  slug: 'summer-music-festival',
+  description: 'An evening of live music with local and international artists.',
+  posterUrl: 'https://example.com/festival.jpg',
+  bannerUrl: null,
+  venueName: 'Gachibowli Stadium',
+  venueAddress: 'Stadium Road',
+  startTime: '2027-01-15T18:30:00.000Z',
+  endTime: null,
+  organizer: 'CineBook Live',
+  category: { name: 'Concerts' },
+  city: { name: 'Hyderabad', state: 'Telangana' },
+  tickets: [
+    { id: 'ticket-1', name: 'General Admission', description: 'Standard entry', price: 499, totalQty: 500, soldQty: 120 },
+    { id: 'ticket-2', name: 'VIP', description: null, price: 1499, totalQty: 50, soldQty: 50 },
+  ],
+};
+
+describe('EventDetailsDialog', () => {
+  it('loads event details and shows ticket availability', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
+    render(<EventDetailsDialog slug="summer-music-festival" onClose={vi.fn()} />);
+    expect(await screen.findByRole('heading', { name: 'Summer Music Festival' })).toBeInTheDocument();
+    expect(screen.getByText('380 tickets available')).toBeInTheDocument();
+    expect(screen.getByText('Sold out')).toBeInTheDocument();
+    expect(screen.getByText('₹1,499')).toBeInTheDocument();
+  });
+
+  it('shows an error state when the event endpoint fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
+    render(<EventDetailsDialog slug="missing-event" onClose={vi.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't load this event/i);
+  });
+
+  it('closes when the close button is clicked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(<EventDetailsDialog slug="summer-music-festival" onClose={onClose} />);
+    await user.click(screen.getByRole('button', { name: /close event details/i }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
