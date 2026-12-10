@@ -217,4 +217,45 @@ describe('Booking checkout routes', () => {
       }),
     }));
   });
+
+  it('rejects a payment signature that does not match the Razorpay order and payment IDs', async () => {
+    vi.mocked(prisma.booking.findFirst).mockResolvedValueOnce({
+      id: 'booking-pending',
+      userId: 'customer-1',
+      bookingCode: 'CBPENDING1',
+      bookingType: 'MOVIE',
+      showId: 'show-1',
+      status: 'PENDING_PAYMENT',
+      payment: { providerOrderId: 'order-valid' },
+      bookingSeats: [{ showSeatId: 'show-seat-1' }],
+    } as never);
+
+    const response = await request(app).post('/api/bookings/booking-pending/verify').send({
+      razorpay_order_id: 'order-valid',
+      razorpay_payment_id: 'payment-1',
+      razorpay_signature: 'not-a-valid-hmac',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toMatch(/signature verification failed/i);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not reveal or verify a booking owned by another customer', async () => {
+    vi.mocked(prisma.booking.findFirst).mockResolvedValueOnce(null as never);
+
+    const response = await request(app).post('/api/bookings/private-booking/verify').send({
+      razorpay_order_id: 'order-1',
+      razorpay_payment_id: 'payment-1',
+      razorpay_signature: 'signature',
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.message).toMatch(/checkout was not found/i);
+    expect(prisma.booking.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'private-booking', userId: 'customer-1' },
+    }));
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
 });
