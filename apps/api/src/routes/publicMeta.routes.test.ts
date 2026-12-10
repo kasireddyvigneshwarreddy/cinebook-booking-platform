@@ -60,6 +60,18 @@ describe('Public metadata routes', () => {
     expect(response.body).toEqual({ success: true, data: [] });
   });
 
+  it('returns a safe server error when the city metadata query fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(prisma.city.findMany).mockRejectedValueOnce(new Error('database unavailable'));
+
+    const response = await request(app).get('/api/cities');
+
+    expect(response.status).toBe(500);
+    expect(response.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
   it('returns genres alphabetically for movie discovery filters', async () => {
     const genres = [
       { id: 'genre-1', name: 'Action', slug: 'action' },
