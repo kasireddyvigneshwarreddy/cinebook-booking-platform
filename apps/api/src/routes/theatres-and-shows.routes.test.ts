@@ -126,4 +126,73 @@ describe('Theatres and shows routes', () => {
     expect(missing.status).toBe(404);
     expect(missing.body.error.code).toBe('NOT_FOUND');
   });
+
+  it('releases expired seat locks and returns a normalized seat map', async () => {
+    vi.mocked(prisma.show.findUnique).mockResolvedValueOnce({
+      id: 'show-1',
+      movie: { title: 'A New Dawn' },
+      screen: { theatre: { name: 'Central Cinemas' } },
+    } as never);
+    vi.mocked(prisma.showSeat.updateMany).mockResolvedValueOnce({ count: 2 } as never);
+    vi.mocked(prisma.showSeat.findMany).mockResolvedValueOnce([
+      {
+        id: 'show-seat-1',
+        seatId: 'seat-1',
+        price: 250,
+        status: 'AVAILABLE',
+        lockedByUserId: null,
+        lockedUntil: null,
+        seat: {
+          rowLabel: 'A',
+          seatNumber: 1,
+          code: 'A1',
+          category: 'PREMIUM',
+        },
+      },
+    ] as never);
+
+    const response = await request(app).get('/api/shows/show-1/seats');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.show.id).toBe('show-1');
+    expect(response.body.data.seats).toEqual([{
+      showSeatId: 'show-seat-1',
+      seatId: 'seat-1',
+      rowLabel: 'A',
+      seatNumber: 1,
+      code: 'A1',
+      category: 'PREMIUM',
+      price: 250,
+      status: 'AVAILABLE',
+      lockedByUserId: null,
+      lockedUntil: null,
+    }]);
+    expect(prisma.showSeat.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        showId: 'show-1',
+        status: 'LOCKED',
+        lockedUntil: { lte: expect.any(Date) },
+      },
+      data: {
+        status: 'AVAILABLE',
+        lockedByUserId: null,
+        lockedUntil: null,
+      },
+    }));
+    expect(prisma.showSeat.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { showId: 'show-1' },
+      orderBy: [{ seat: { rowLabel: 'asc' } }, { seat: { seatNumber: 'asc' } }],
+    }));
+  });
+
+  it('returns 404 instead of querying seats when the show does not exist', async () => {
+    vi.mocked(prisma.show.findUnique).mockResolvedValueOnce(null);
+
+    const response = await request(app).get('/api/shows/missing/seats');
+
+    expect(response.status).toBe(404);
+    expect(prisma.showSeat.updateMany).not.toHaveBeenCalled();
+    expect(prisma.showSeat.findMany).not.toHaveBeenCalled();
+  });
+
 });
