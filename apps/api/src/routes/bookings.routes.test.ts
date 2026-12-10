@@ -145,8 +145,8 @@ describe('Booking checkout routes', () => {
       userId: 'customer-1',
       bookingCode: 'CBEVENT123',
       bookingType: 'EVENT',
-      eventId: 'event-1',
-      eventTicketId: 'ticket-1',
+      eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
       eventQuantity: 2,
       totalAmount: 1180,
       status: 'PENDING_PAYMENT',
@@ -269,16 +269,16 @@ describe('Booking checkout routes', () => {
       booking: {
         userId: 'customer-1',
         bookingType: 'EVENT',
-        eventId: 'event-1',
-        eventTicketId: 'ticket-1',
+        eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+        eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
         eventQuantity: 2,
         bookingCode: 'CBEVENT001',
       },
     } as never);
 
     const response = await request(app).post('/api/bookings/event').send({
-      eventId: 'event-1',
-      eventTicketId: 'ticket-1',
+      eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
       quantity: 2,
       idempotencyKey: 'event-checkout-retry-001',
     });
@@ -305,16 +305,16 @@ describe('Booking checkout routes', () => {
       booking: {
         userId: 'customer-1',
         bookingType: 'EVENT',
-        eventId: 'event-1',
-        eventTicketId: 'ticket-1',
+        eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+        eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
         eventQuantity: 2,
         bookingCode: 'CBEVENT001',
       },
     } as never);
 
     const response = await request(app).post('/api/bookings/event').send({
-      eventId: 'event-1',
-      eventTicketId: 'ticket-2',
+      eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      eventTicketId: 'b2e9c27f-3c50-4a9d-91bb-2f92b5cdae22',
       quantity: 2,
       idempotencyKey: 'event-checkout-retry-001',
     });
@@ -348,7 +348,7 @@ describe('Booking checkout routes', () => {
     vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce(null as never);
     vi.mocked(prisma.showSeat.findMany).mockResolvedValueOnce([{
       id: 'show-seat-1',
-      showId: 'show-1',
+      showId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
       price: 250,
       seat: { code: 'A1', category: 'STANDARD' },
       show: {
@@ -377,16 +377,16 @@ describe('Booking checkout routes', () => {
       booking: {
         userId: 'another-customer',
         bookingType: 'EVENT',
-        eventId: 'event-1',
-        eventTicketId: 'ticket-1',
+        eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+        eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
         eventQuantity: 2,
         bookingCode: 'CBEVENT001',
       },
     } as never);
 
     const response = await request(app).post('/api/bookings/event').send({
-      eventId: 'event-1',
-      eventTicketId: 'ticket-1',
+      eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
       quantity: 2,
       idempotencyKey: 'event-checkout-retry-002',
     });
@@ -406,16 +406,16 @@ describe('Booking checkout routes', () => {
       booking: {
         userId: 'customer-1',
         bookingType: 'EVENT',
-        eventId: 'event-1',
-        eventTicketId: 'ticket-1',
+        eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+        eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
         eventQuantity: 2,
         bookingCode: 'CBEVENT001',
       },
     } as never);
 
     const response = await request(app).post('/api/bookings/event').send({
-      eventId: 'event-1',
-      eventTicketId: 'ticket-1',
+      eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
       quantity: 3,
       idempotencyKey: 'event-checkout-retry-003',
     });
