@@ -217,4 +217,212 @@ describe('Booking checkout routes', () => {
       }),
     }));
   });
+
+  it('rejects a payment signature that does not match the Razorpay order and payment IDs', async () => {
+    vi.mocked(prisma.booking.findFirst).mockResolvedValueOnce({
+      id: 'booking-pending',
+      userId: 'customer-1',
+      bookingCode: 'CBPENDING1',
+      bookingType: 'MOVIE',
+      showId: 'show-1',
+      status: 'PENDING_PAYMENT',
+      payment: { providerOrderId: 'order-valid' },
+      bookingSeats: [{ showSeatId: 'show-seat-1' }],
+    } as never);
+
+    const response = await request(app).post('/api/bookings/booking-pending/verify').send({
+      razorpay_order_id: 'order-valid',
+      razorpay_payment_id: 'payment-1',
+      razorpay_signature: 'not-a-valid-hmac',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toMatch(/signature verification failed/i);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not reveal or verify a booking owned by another customer', async () => {
+    vi.mocked(prisma.booking.findFirst).mockResolvedValueOnce(null as never);
+
+    const response = await request(app).post('/api/bookings/private-booking/verify').send({
+      razorpay_order_id: 'order-1',
+      razorpay_payment_id: 'payment-1',
+      razorpay_signature: 'signature',
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.message).toMatch(/checkout was not found/i);
+    expect(prisma.booking.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'private-booking', userId: 'customer-1' },
+    }));
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+
+  it('returns the original event checkout when the same user retries its idempotency key', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce({
+      bookingId: 'event-booking-1',
+      providerOrderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+      booking: {
+        userId: 'customer-1',
+        bookingType: 'EVENT',
+        eventId: 'event-1',
+        eventTicketId: 'ticket-1',
+        eventQuantity: 2,
+        bookingCode: 'CBEVENT001',
+      },
+    } as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: 'event-1',
+      eventTicketId: 'ticket-1',
+      quantity: 2,
+      idempotencyKey: 'event-checkout-retry-001',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      bookingId: 'event-booking-1',
+      bookingCode: 'CBEVENT001',
+      orderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+    });
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects reuse of an event checkout idempotency key for different ticket details', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce({
+      bookingId: 'event-booking-1',
+      providerOrderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+      booking: {
+        userId: 'customer-1',
+        bookingType: 'EVENT',
+        eventId: 'event-1',
+        eventTicketId: 'ticket-1',
+        eventQuantity: 2,
+        bookingCode: 'CBEVENT001',
+      },
+    } as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: 'event-1',
+      eventTicketId: 'ticket-2',
+      quantity: 2,
+      idempotencyKey: 'event-checkout-retry-001',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/different checkout/i);
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
+
+
+  it('rejects movie checkout when the requested seats are no longer held by the customer', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce(null as never);
+    vi.mocked(prisma.showSeat.findMany).mockResolvedValueOnce([] as never);
+    const response = await request(app).post('/api/bookings').send({
+      showId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      showSeatIds: ['a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11'],
+      idempotencyKey: 'movie-checkout-expired-01',
+    });
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/seat hold has expired or changed/i);
+    expect(prisma.showSeat.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: 'LOCKED',
+        lockedByUserId: 'customer-1',
+        lockedUntil: { gt: expect.any(Date) },
+      }),
+    }));
+  });
+
+  it('rejects a movie checkout when the show has already started', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce(null as never);
+    vi.mocked(prisma.showSeat.findMany).mockResolvedValueOnce([{
+      id: 'show-seat-1',
+      showId: 'show-1',
+      price: 250,
+      seat: { code: 'A1', category: 'STANDARD' },
+      show: {
+        startTime: new Date('2020-01-01T10:00:00.000Z'),
+        movie: { title: 'Past Screening' },
+        screen: { theatre: { name: 'Central Cinemas' } },
+      },
+    }] as never);
+    const response = await request(app).post('/api/bookings').send({
+      showId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      showSeatIds: ['a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11'],
+      idempotencyKey: 'movie-checkout-past-show-01',
+    });
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toMatch(/show is no longer available/i);
+  });
+
+
+  it('prevents a different customer from reusing an existing event checkout key', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce({
+      bookingId: 'event-booking-1',
+      providerOrderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+      booking: {
+        userId: 'another-customer',
+        bookingType: 'EVENT',
+        eventId: 'event-1',
+        eventTicketId: 'ticket-1',
+        eventQuantity: 2,
+        bookingCode: 'CBEVENT001',
+      },
+    } as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: 'event-1',
+      eventTicketId: 'ticket-1',
+      quantity: 2,
+      idempotencyKey: 'event-checkout-retry-002',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/already in use/i);
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('does not reuse an event checkout key when the quantity changes', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce({
+      bookingId: 'event-booking-1',
+      providerOrderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+      booking: {
+        userId: 'customer-1',
+        bookingType: 'EVENT',
+        eventId: 'event-1',
+        eventTicketId: 'ticket-1',
+        eventQuantity: 2,
+        bookingCode: 'CBEVENT001',
+      },
+    } as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: 'event-1',
+      eventTicketId: 'ticket-1',
+      quantity: 3,
+      idempotencyKey: 'event-checkout-retry-003',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/different checkout/i);
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
+
 });

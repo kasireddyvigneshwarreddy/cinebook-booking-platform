@@ -203,7 +203,9 @@ describe('Theatres and shows routes', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual([]);
-    const query = vi.mocked(prisma.show.findMany).mock.calls[0][0];
+    const query = vi.mocked(prisma.show.findMany).mock.calls[0]?.[0];
+    expect(query).toBeDefined();
+    if (!query) throw new Error('Expected the show list query to be captured');
     expect(query.where).toEqual(expect.objectContaining({
       isActive: true,
       startTime: { gte: expect.any(Date) },
