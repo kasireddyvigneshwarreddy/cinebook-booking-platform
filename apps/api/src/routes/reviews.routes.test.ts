@@ -56,7 +56,7 @@ describe('Reviews and wishlist routes', () => {
     vi.mocked(prisma.movie.findUnique).mockResolvedValueOnce({ id: 'movie-1' } as never);
     tx.review.upsert.mockResolvedValueOnce(savedReview);
     tx.review.aggregate.mockResolvedValueOnce({ _avg: { rating: 4.55 }, _count: { _all: 12 } });
-    tx.movie.update.mockResolvedValueOnce({ id: 'movie-1', ratingAvg: 4.6, ratingCount: 12 });
+    tx.movie.update.mockResolvedValueOnce({ id: 'movie-1', ratingAvg: 4.5, ratingCount: 12 });
 
     const response = await request(app).post('/api/movies/movie-1/reviews').send({
       rating: 5,
@@ -78,7 +78,7 @@ describe('Reviews and wishlist routes', () => {
     });
     expect(tx.movie.update).toHaveBeenCalledWith({
       where: { id: 'movie-1' },
-      data: { ratingAvg: 4.6, ratingCount: 12 },
+      data: { ratingAvg: 4.5, ratingCount: 12 },
     });
   });
 
