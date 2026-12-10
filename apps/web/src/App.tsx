@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import MovieDetailsPage from './components/MovieDetailsPage.js';
 import AuthDialog from './components/AuthDialog.js';
 import BookingHistoryPanel from './components/BookingHistoryPanel.js';
+import EventDiscoverySection from './components/EventDiscoverySection.js';
 import { CalendarDays, ChevronDown, Clapperboard, MapPin, Search, Ticket, UserRound } from 'lucide-react';
 import { SUPPORTED_CITIES } from '@cinebook/shared';
 
@@ -97,7 +98,7 @@ export default function App() {
           {loading ? <div className="empty-state" role="status">Finding movies for your next night out…</div> : apiUnavailable ? <div className="empty-state"><strong>Your cinema lineup is getting ready.</strong><span>Connect the CineBook API to load live movie listings.</span></div> : visibleMovies.length === 0 ? <div className="empty-state">No movies match “{search}”. Try another title.</div> : <div className="movie-grid">{visibleMovies.map((movie) => <article className="movie-card" key={movie.id} onClick={() => movie.slug && setSelectedMovieSlug(movie.slug)} onKeyDown={(event) => { if (movie.slug && (event.key === 'Enter' || event.key === ' ')) setSelectedMovieSlug(movie.slug); }} role={movie.slug ? 'button' : undefined} tabIndex={movie.slug ? 0 : undefined}><div className="movie-poster">{movie.posterUrl ? <img src={movie.posterUrl} alt={movie.title} /> : <div className="poster-placeholder"><Clapperboard size={30} /><span>CINEBOOK</span></div>}<span className="rating">★ {movie.ratingAvg.toFixed(1)}</span></div><div className="movie-info"><h3>{movie.title}</h3><p>{movie.genres.map((genre) => genre.name).join(' · ') || movie.language} <span>•</span> {movie.durationMins} min</p><button className="book-button" disabled={!movie.slug} onClick={(event) => { event.stopPropagation(); if (movie.slug) setSelectedMovieSlug(movie.slug); }}>View movie <span>→</span></button></div></article>)}</div>}
         </section>
 
-        <section className="event-strip" id="events"><div><span className="eyebrow">MORE THAN MOVIES</span><h2>Make memories<br />beyond the screen.</h2><p>Concerts, comedy, sports, theatre and the moments in between.</p></div><a href="#offers" className="secondary-button">Explore live events <span>↗</span></a></section>
+        <EventDiscoverySection city={city} />
       </main>
       {showBookingHistory && authToken && <BookingHistoryPanel authToken={authToken} onClose={() => setShowBookingHistory(false)} />}
       {showAuthDialog && <AuthDialog onClose={() => setShowAuthDialog(false)} onAuthenticated={(token, user) => {
