@@ -18,3 +18,8 @@ Booking and seat-lock operations rely on database constraints and transactions. 
 
 ## Recovery
 Back up persistent data before production migrations and follow the deployment team's approved rollback procedure. Client generation alone does not prove a migration was safely applied.
+
+## Related guides
+- [Local development](local-development.md)
+- [Environment configuration](environment-config.md)
+- [Deployment runbook](deployment-runbook.md)
