@@ -277,6 +277,8 @@ router.get('/mine', requireAuth, async (req: AuthenticatedRequest, res, next) =>
       take: limit,
       include: {
         show: { include: { movie: true, screen: { include: { theatre: { include: { city: true } } } } } },
+        event: { include: { city: true, category: true } },
+        eventTicket: true,
         bookingSeats: true,
         payment: { select: { status: true, amount: true, currency: true, providerPaymentId: true } },
       },
