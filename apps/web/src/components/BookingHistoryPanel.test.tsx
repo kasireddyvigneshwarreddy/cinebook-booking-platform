@@ -60,4 +60,34 @@ describe('BookingHistoryPanel', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Session expired.');
   });
+
+  it('displays event ticket bookings with venue, date, and ticket quantity', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      success: true,
+      data: [{
+        id: 'event-booking-1',
+        bookingCode: 'CBEVENT123',
+        status: 'CONFIRMED',
+        createdAt: '2026-12-09T08:00:00.000Z',
+        totalAmount: 1178,
+        bookingSeats: [],
+        eventQuantity: 2,
+        eventTicket: { name: 'VIP Pass' },
+        event: {
+          title: 'Summer Music Festival',
+          venueName: 'Gachibowli Stadium',
+          venueAddress: 'Stadium Road',
+          startTime: '2027-01-15T18:30:00.000Z',
+          city: { name: 'Hyderabad' },
+        },
+      }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+
+    render(<BookingHistoryPanel authToken="customer-token" onClose={vi.fn()} />);
+
+    expect(await screen.findByText('Summer Music Festival')).toBeInTheDocument();
+    expect(screen.getByText(/Gachibowli Stadium, Hyderabad/)).toBeInTheDocument();
+    expect(screen.getByText('VIP Pass: 2')).toBeInTheDocument();
+  });
+
 });
