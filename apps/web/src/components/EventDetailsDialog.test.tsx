@@ -95,7 +95,7 @@ describe('EventDetailsDialog', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
     const onClose = vi.fn();
     const user = userEvent.setup();
-    render(<EventDetailsDialog slug="summer-music-festival" onClose={onClose} />);
+    render(<EventDetailsDialog slug="summer-music-festival" onClose={onClose} authToken="" onRequestSignIn={vi.fn()} />);
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
   });
