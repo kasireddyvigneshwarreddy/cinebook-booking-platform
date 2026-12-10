@@ -21,3 +21,8 @@ The detail route resolves a movie by ID or slug. It includes genres, cast ordere
 - Keep the selected city in sync with show availability.
 - Handle an empty catalogue as a normal state.
 - Do not assume a movie has future showtimes merely because it is listed.
+
+## Related guides
+- [Event discovery](event-discovery.md)
+- [Reviews and wishlist](reviews-wishlist.md)
+- [Authentication](authentication.md)
