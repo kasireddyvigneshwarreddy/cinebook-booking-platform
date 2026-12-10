@@ -38,6 +38,19 @@ describe('EventDetailsDialog', () => {
     expect(screen.getByText('₹1,499')).toBeInTheDocument();
   });
 
+
+  it('lets customers choose ticket quantity and prompts sign-in before checkout', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
+    const onRequestSignIn = vi.fn();
+    const user = userEvent.setup();
+    render(<EventDetailsDialog slug="summer-music-festival" onClose={vi.fn()} authToken="" onRequestSignIn={onRequestSignIn} />);
+    await screen.findByRole('heading', { name: 'Summer Music Festival' });
+    await user.click(screen.getByRole('button', { name: /increase ticket quantity/i }));
+    expect(screen.getByText('₹998')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /sign in to book tickets/i }));
+    expect(onRequestSignIn).toHaveBeenCalledOnce();
+  });
+
   it('shows an error state when the event endpoint fails', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
     render(<EventDetailsDialog slug="missing-event" onClose={vi.fn()} authToken="" onRequestSignIn={vi.fn()} />);
