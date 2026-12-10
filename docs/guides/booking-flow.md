@@ -19,3 +19,8 @@ The request schema requires a UUID show ID, an array of 1–10 UUID seat IDs, an
 
 ## Failure handling
 Treat payment completion and booking confirmation as separate states. If verification fails or is delayed, show the support message and retain the payment reference; do not claim the booking is confirmed until the API returns a confirmed booking code.
+
+## Related guides
+- [Seat locking](seat-locking.md)
+- [Payment verification](payments.md)
+- [Frontend checkout](frontend-checkout.md)
