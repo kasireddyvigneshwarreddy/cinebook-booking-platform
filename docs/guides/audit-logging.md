@@ -16,3 +16,8 @@ Do not place passwords, bearer tokens, payment secrets, raw reset tokens, or unn
 
 ## Operations
 Monitor audit persistence warnings and investigate repeated failures. Audit records complement application logs; they are not a substitute for access controls or database backups.
+
+## Related guides
+- [Authentication](authentication.md)
+- [Email notifications](email-notifications.md)
+- [Security checklist](security-checklist.md)
