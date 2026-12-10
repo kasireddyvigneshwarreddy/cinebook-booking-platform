@@ -49,6 +49,19 @@ describe('Reviews and wishlist routes', () => {
     });
   });
 
+  it('returns not found when a review targets a missing movie', async () => {
+    vi.mocked(prisma.movie.findUnique).mockResolvedValueOnce(null);
+
+    const response = await request(app).post('/api/movies/missing-movie/reviews').send({
+      rating: 4,
+      comment: 'A thoughtful review',
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.message).toMatch(/movie not found/i);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('rejects invalid review ratings and comments before querying the movie', async () => {
     const response = await request(app).post('/api/movies/movie-1/reviews').send({
       rating: 6,
