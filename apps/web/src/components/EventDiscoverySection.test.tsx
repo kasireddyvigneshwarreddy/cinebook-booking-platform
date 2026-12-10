@@ -27,7 +27,7 @@ describe('EventDiscoverySection', () => {
       ok: true,
       json: async () => ({ success: true, data: [event], pagination: { page: 1, limit: 8, hasMore: false } }),
     }));
-    render(<EventDiscoverySection city="Hyderabad" />);
+    render(<EventDiscoverySection city="Hyderabad" authToken="" onRequestSignIn={vi.fn()} />);
     expect(await screen.findByRole('heading', { name: 'Summer Music Festival' })).toBeInTheDocument();
     expect(screen.getByText('From ₹499')).toBeInTheDocument();
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(expect.stringContaining('citySlug=hyderabad'), expect.anything()));
@@ -39,7 +39,7 @@ describe('EventDiscoverySection', () => {
       json: async () => ({ success: true, data: [event], pagination: { page: 1, limit: 8, hasMore: false } }),
     }));
     const user = userEvent.setup();
-    render(<EventDiscoverySection city="Guntur" />);
+    render(<EventDiscoverySection city="Guntur" authToken="" onRequestSignIn={vi.fn()} />);
     await user.type(screen.getByRole('textbox', { name: /search events/i }), 'music');
     await user.click(screen.getByRole('button', { name: 'Concerts' }));
     await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('citySlug=guntur'), expect.anything()));
@@ -52,13 +52,13 @@ describe('EventDiscoverySection', () => {
       ok: true,
       json: async () => ({ success: true, data: [], pagination: { page: 1, limit: 8, hasMore: false } }),
     }));
-    render(<EventDiscoverySection city="Vijayawada" />);
+    render(<EventDiscoverySection city="Vijayawada" authToken="" onRequestSignIn={vi.fn()} />);
     expect(await screen.findByText(/no upcoming events found/i)).toBeInTheDocument();
   });
 
   it('handles an unavailable events API', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    render(<EventDiscoverySection city="Hyderabad" />);
+    render(<EventDiscoverySection city="Hyderabad" authToken="" onRequestSignIn={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable/i);
   });
 });
