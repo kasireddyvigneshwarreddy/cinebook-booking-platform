@@ -127,6 +127,10 @@ describe('Booking checkout routes', () => {
     expect(prisma.booking.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { userId: 'customer-1' },
       orderBy: { createdAt: 'desc' },
+      include: expect.objectContaining({
+        event: { include: { city: true, category: true } },
+        eventTicket: true,
+      }),
     }));
   });
 });
