@@ -87,8 +87,11 @@ router.post('/event', requireAuth, validateBody(createEventBookingSchema), async
           where: { id: { in: expired.map((item) => item.id) }, status: 'PENDING_PAYMENT' },
           data: { status: 'EXPIRED' },
         });
-        if (expiredUpdate.count) {
-          const released = expired.slice(0, expiredUpdate.count).reduce((sum, item) => sum + item.eventQuantity, 0);
+        if (expiredUpdate.count !== expired.length) {
+          throw new ConflictError('Event ticket reservations changed during checkout. Please try again.');
+        }
+        const released = expired.reduce((sum, item) => sum + item.eventQuantity, 0);
+        if (released > 0) {
           await tx.eventTicket.update({ where: { id: eventTicketId }, data: { soldQty: { decrement: released } } });
         }
       }
