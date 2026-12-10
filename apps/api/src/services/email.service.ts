@@ -1,6 +1,17 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 
+export function escapeHtml(value: string): string {
+  const entities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  };
+  return value.replace(/[&<>"']/g, (character) => entities[character]);
+}
+
 export interface EmailMessage {
   to: string;
   subject: string;
@@ -57,11 +68,11 @@ export async function sendBookingConfirmationEmail(params: {
     html: `
       <div style="font-family:Inter,sans-serif;background:#09090b;color:#ffffff;padding:24px;border-radius:12px;">
         <h2 style="color:#dc2626;margin:0 0 12px;">CINEBOOK DIGITAL TICKET</h2>
-        <p>Hi ${params.name}, your booking <strong>${params.bookingCode}</strong> is confirmed.</p>
-        <p><strong>Show/Event:</strong> ${params.title}</p>
-        <p><strong>Venue:</strong> ${params.venue}</p>
-        <p><strong>Time:</strong> ${params.showTime}</p>
-        <p><strong>Seats/Pass:</strong> ${params.seatsLabel}</p>
+        <p>Hi ${escapeHtml(params.name)}, your booking <strong>${escapeHtml(params.bookingCode)}</strong> is confirmed.</p>
+        <p><strong>Show/Event:</strong> ${escapeHtml(params.title)}</p>
+        <p><strong>Venue:</strong> ${escapeHtml(params.venue)}</p>
+        <p><strong>Time:</strong> ${escapeHtml(params.showTime)}</p>
+        <p><strong>Seats/Pass:</strong> ${escapeHtml(params.seatsLabel)}</p>
         <p><strong>Total Paid:</strong> ₹${params.totalAmount.toFixed(2)}</p>
       </div>
     `,
@@ -75,9 +86,9 @@ export async function sendPasswordResetEmail(to: string, name: string, resetToke
     to,
     subject: 'Reset your CineBook password',
     html: `
-      <p>Hi ${name},</p>
+      <p>Hi ${escapeHtml(name)},</p>
       <p>Use the link below to reset your CineBook password (valid for 1 hour):</p>
-      <p><a href="${resetUrl}">${resetUrl}</a></p>
+      <p><a href="${escapeHtml(resetUrl)}">${escapeHtml(resetUrl)}</a></p>
     `,
     text: `Reset your CineBook password using this link: ${resetUrl}`,
   });
