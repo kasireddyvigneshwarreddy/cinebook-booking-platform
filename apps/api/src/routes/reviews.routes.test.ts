@@ -19,6 +19,8 @@ vi.mock('../middleware/auth.js', () => ({
     req.user = { id: 'customer-1', email: 'customer@example.com', name: 'Customer', role: 'CUSTOMER' };
     next();
   },
+  optionalAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
+  signAuthToken: vi.fn(() => 'test-token'),
 }));
 
 import { createApp } from '../app.js';
