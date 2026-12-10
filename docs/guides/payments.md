@@ -16,3 +16,8 @@ Payment credentials belong in environment configuration. The API reports a contr
 
 ## Support diagnostics
 When a customer reports a charged payment without a confirmed ticket, collect the booking reference and provider payment reference through the approved support process. Never ask for passwords, tokens, or full card details.
+
+## Related guides
+- [Booking flow](booking-flow.md)
+- [Frontend checkout](frontend-checkout.md)
+- [Email notifications](email-notifications.md)
