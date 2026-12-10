@@ -66,12 +66,19 @@ describe('EventDetailsDialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('moves focus into the dialog and keeps keyboard focus inside it', async () => {
+  it('moves focus into the dialog and traps focus at both keyboard boundaries', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
     const user = userEvent.setup();
     render(<EventDetailsDialog slug="summer-music-festival" onClose={vi.fn()} authToken="" onRequestSignIn={vi.fn()} />);
+    await screen.findByRole('heading', { name: 'Summer Music Festival' });
+
     const closeButton = screen.getByRole('button', { name: /close event details/i });
+    const signInButton = screen.getByRole('button', { name: /sign in to book tickets/i });
+
     expect(closeButton).toHaveFocus();
+    await user.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(signInButton).toHaveFocus();
+
     await user.keyboard('{Tab}');
     expect(closeButton).toHaveFocus();
   });
