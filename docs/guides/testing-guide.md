@@ -16,3 +16,8 @@ Prefer accessible roles and labels. Wait for asynchronous UI updates, clean up t
 
 ## Before opening a pull request
 Run the focused test first, then workspace test and typecheck commands. CI must pass before merging.
+
+## Related guides
+- [CI pipeline](ci-pipeline.md)
+- [API error contract](error-contract.md)
+- [Local development](local-development.md)
