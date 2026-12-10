@@ -30,7 +30,7 @@ describe('Reviews and wishlist routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(prisma.$transaction).mockImplementation(async (callback) =>
-      (callback as (transaction: typeof tx) => Promise<unknown>)(tx) as never
+      (callback as unknown as (transaction: typeof tx) => Promise<unknown>)(tx) as never
     );
   });
 
