@@ -13,3 +13,8 @@ Booking confirmations include the booking code, show or event, venue, time, seat
 
 ## Local testing
 Use mock mode for local tests. Do not use real customer addresses or production SMTP credentials in automated tests. Keep HTML and plain-text versions aligned when changing a template.
+
+## Related guides
+- [Authentication](authentication.md)
+- [Payment verification](payments.md)
+- [Audit logging](audit-logging.md)
