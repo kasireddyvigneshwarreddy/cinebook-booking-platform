@@ -17,6 +17,12 @@ const createBookingSchema = z.object({
   showSeatIds: z.array(z.string().uuid()).min(1).max(10),
   idempotencyKey: z.string().trim().min(12).max(100),
 });
+const createEventBookingSchema = z.object({
+  eventId: z.string().uuid(),
+  eventTicketId: z.string().uuid(),
+  quantity: z.number().int().min(1).max(10),
+  idempotencyKey: z.string().trim().min(12).max(100),
+});
 const verifyPaymentSchema = z.object({
   razorpay_order_id: z.string().min(1),
   razorpay_payment_id: z.string().min(1),
@@ -33,6 +39,94 @@ function getRazorpay() {
 function createBookingCode() {
   return `CB${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
+
+
+router.post('/event', requireAuth, validateBody(createEventBookingSchema), async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const { eventId, eventTicketId, quantity, idempotencyKey } = req.body as z.infer<typeof createEventBookingSchema>;
+    const existing = await prisma.payment.findUnique({ where: { idempotencyKey }, include: { booking: true } });
+    if (existing) {
+      if (existing.booking.userId !== req.user!.id) throw new ConflictError('Idempotency key is already in use');
+      if (existing.booking.bookingType !== 'EVENT' || existing.booking.eventId !== eventId || existing.booking.eventTicketId !== eventTicketId || existing.booking.eventQuantity !== quantity) {
+        throw new ConflictError('Idempotency key was already used for a different checkout');
+      }
+      return res.status(200).json({ success: true, data: {
+        bookingId: existing.bookingId, bookingCode: existing.booking.bookingCode,
+        orderId: existing.providerOrderId, amount: existing.amount, currency: existing.currency,
+        keyId: env.razorpayKeyId, status: existing.status,
+      } });
+    }
+
+    const now = new Date();
+    const ticket = await prisma.eventTicket.findFirst({
+      where: { id: eventTicketId, eventId, event: { isActive: true, startTime: { gt: now } } },
+      include: { event: { include: { city: true } } },
+    });
+    if (!ticket) throw new NotFoundError('Available event ticket option was not found');
+    if (ticket.price < 0 || !Number.isFinite(ticket.price)) throw new BadRequestError('This ticket has an invalid price');
+
+    const ticketSubtotal = Math.round(ticket.price * quantity * 100) / 100;
+    const convenienceFee = Math.round(ticketSubtotal * 0.025 * 100) / 100;
+    const gstAmount = Math.round(convenienceFee * 0.18 * 100) / 100;
+    const totalAmount = Math.round((ticketSubtotal + convenienceFee + gstAmount) * 100) / 100;
+    const bookingCode = createBookingCode();
+    const order = await getRazorpay().orders.create({
+      amount: Math.round(totalAmount * 100), currency: 'INR', receipt: bookingCode.slice(0, 40),
+      notes: { userId: req.user!.id, eventId, eventTicketId, quantity: String(quantity) },
+    });
+
+    const booking = await prisma.$transaction(async (tx) => {
+      // Release inventory reserved by abandoned checkouts before allocating new tickets.
+      const expiryCutoff = new Date(Date.now() - 15 * 60 * 1000);
+      const expired = await tx.booking.findMany({
+        where: { eventTicketId, status: 'PENDING_PAYMENT', createdAt: { lt: expiryCutoff } },
+        select: { id: true, eventQuantity: true },
+      });
+      if (expired.length) {
+        const expiredUpdate = await tx.booking.updateMany({
+          where: { id: { in: expired.map((item) => item.id) }, status: 'PENDING_PAYMENT' },
+          data: { status: 'EXPIRED' },
+        });
+        if (expiredUpdate.count !== expired.length) {
+          throw new ConflictError('Event ticket reservations changed during checkout. Please try again.');
+        }
+        const released = expired.reduce((sum, item) => sum + item.eventQuantity, 0);
+        if (released > 0) {
+          await tx.eventTicket.update({ where: { id: eventTicketId }, data: { soldQty: { decrement: released } } });
+        }
+      }
+
+      const inventory = await tx.eventTicket.updateMany({
+        where: { id: eventTicketId, eventId, soldQty: { lte: ticket.totalQty - quantity } },
+        data: { soldQty: { increment: quantity } },
+      });
+      if (inventory.count !== 1) throw new ConflictError('Not enough tickets are available. Please choose a smaller quantity.');
+
+      return tx.booking.create({
+        data: {
+          bookingCode, userId: req.user!.id, bookingType: 'EVENT', eventId, eventTicketId,
+          eventQuantity: quantity, ticketSubtotal, convenienceFee, gstAmount, totalAmount,
+          status: 'PENDING_PAYMENT',
+          payment: { create: {
+            provider: 'RAZORPAY', providerOrderId: order.id, idempotencyKey,
+            amount: totalAmount, currency: 'INR', status: 'CREATED',
+          } },
+        },
+        include: { payment: true },
+      });
+    });
+
+    return res.status(201).json({ success: true, data: {
+      bookingId: booking.id, bookingCode: booking.bookingCode, orderId: order.id,
+      amount: order.amount, currency: order.currency, keyId: env.razorpayKeyId,
+      status: booking.status, checkoutExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      summary: { event: ticket.event.title, venue: ticket.event.venueName, city: ticket.event.city.name,
+        ticket: ticket.name, quantity, ticketSubtotal, convenienceFee, gstAmount, totalAmount },
+    } });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 router.post('/', requireAuth, validateBody(createBookingSchema), async (req: AuthenticatedRequest, res, next) => {
   try {
@@ -209,6 +303,24 @@ router.post('/:id/verify', requireAuth, validateBody(verifyPaymentSchema), async
     const receivedBuffer = Buffer.from(razorpay_signature);
     if (expectedBuffer.length !== receivedBuffer.length || !crypto.timingSafeEqual(expectedBuffer, receivedBuffer)) {
       throw new BadRequestError('Payment signature verification failed');
+    }
+
+
+    if (booking.bookingType === 'EVENT') {
+      if (!booking.eventId || !booking.eventTicketId || booking.eventQuantity < 1) {
+        throw new ConflictError('Event booking details are incomplete. Contact support.');
+      }
+      await prisma.$transaction(async (tx) => {
+        await tx.payment.update({
+          where: { bookingId },
+          data: { providerPaymentId: razorpay_payment_id, providerSignature: razorpay_signature, status: 'CAPTURED' },
+        });
+        await tx.booking.update({
+          where: { id: bookingId },
+          data: { status: 'CONFIRMED', qrPayload: `CINEBOOK:${booking.bookingCode}:${crypto.randomUUID()}` },
+        });
+      });
+      return res.json({ success: true, data: { bookingCode: booking.bookingCode, status: 'CONFIRMED' } });
     }
 
     const seatIds = booking.bookingSeats.map((seat) => seat.showSeatId);

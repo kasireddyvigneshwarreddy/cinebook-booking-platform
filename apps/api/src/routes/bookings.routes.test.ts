@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../lib/prisma.js', () => ({
   prisma: {
     payment: { findUnique: vi.fn() },
+    eventTicket: { findFirst: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
     showSeat: { findMany: vi.fn() },
     booking: { findFirst: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(),
@@ -24,6 +25,38 @@ describe('Booking checkout routes', () => {
   const app = createApp();
 
   beforeEach(() => vi.clearAllMocks());
+
+
+  it('rejects event checkout when the event ticket is unavailable', async () => {
+    vi.mocked(prisma.eventTicket.findFirst).mockResolvedValueOnce(null as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
+      quantity: 2,
+      idempotencyKey: 'event-checkout-0001',
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.message).toMatch(/ticket option was not found/i);
+    expect(prisma.payment.findUnique).toHaveBeenCalledWith({
+      where: { idempotencyKey: 'event-checkout-0001' },
+      include: { booking: true },
+    });
+  });
+
+  it('validates event checkout quantity and idempotency key', async () => {
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      eventTicketId: 'a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11',
+      quantity: 0,
+      idempotencyKey: 'short',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
 
   it('rejects duplicate seat IDs before creating a payment order', async () => {
     const response = await request(app).post('/api/bookings').send({
