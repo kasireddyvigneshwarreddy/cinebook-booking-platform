@@ -106,7 +106,7 @@ export default function EventDiscoverySection({ city, authToken, onRequestSignIn
       {error && events.length > 0 && <p className="event-inline-error" role="alert">More events could not be loaded. Your current results are still available.</p>}
       {hasMore && !loading && <button className="event-load-more" type="button" onClick={() => setPage((current) => current + 1)}>Load more events</button>}
       {loading && page > 1 && <p className="event-loading-more" role="status">Loading more events…</p>}
-      {selectedEventSlug && <EventDetailsDialog slug={selectedEventSlug} onClose={() => setSelectedEventSlug(null)} authToken={authToken} onRequestSignIn={onRequestSignIn} />}
+      {selectedEventSlug && <EventDetailsDialog slug={selectedEventSlug} onClose={() => setSelectedEventSlug(null)} authToken={authToken} onRequestSignIn={() => { setSelectedEventSlug(null); onRequestSignIn(); }} />}
     </section>
   );
 }
