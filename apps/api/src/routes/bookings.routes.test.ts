@@ -324,4 +324,46 @@ describe('Booking checkout routes', () => {
     expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
   });
 
+
+  it('rejects movie checkout when the requested seats are no longer held by the customer', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce(null as never);
+    vi.mocked(prisma.showSeat.findMany).mockResolvedValueOnce([] as never);
+    const response = await request(app).post('/api/bookings').send({
+      showId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      showSeatIds: ['a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11'],
+      idempotencyKey: 'movie-checkout-expired-01',
+    });
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/seat hold has expired or changed/i);
+    expect(prisma.showSeat.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        status: 'LOCKED',
+        lockedByUserId: 'customer-1',
+        lockedUntil: { gt: expect.any(Date) },
+      }),
+    }));
+  });
+
+  it('rejects a movie checkout when the show has already started', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce(null as never);
+    vi.mocked(prisma.showSeat.findMany).mockResolvedValueOnce([{
+      id: 'show-seat-1',
+      showId: 'show-1',
+      price: 250,
+      seat: { code: 'A1', category: 'STANDARD' },
+      show: {
+        startTime: new Date('2020-01-01T10:00:00.000Z'),
+        movie: { title: 'Past Screening' },
+        screen: { theatre: { name: 'Central Cinemas' } },
+      },
+    }] as never);
+    const response = await request(app).post('/api/bookings').send({
+      showId: '8d5c6b14-9c42-4d31-aed8-f77a79e69c01',
+      showSeatIds: ['a1d8b16e-2b4f-49ac-80aa-1f81a4cbad11'],
+      idempotencyKey: 'movie-checkout-past-show-01',
+    });
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toMatch(/show is no longer available/i);
+  });
+
 });
