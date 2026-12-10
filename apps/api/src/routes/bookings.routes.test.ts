@@ -366,4 +366,63 @@ describe('Booking checkout routes', () => {
     expect(response.body.error.message).toMatch(/show is no longer available/i);
   });
 
+
+  it('prevents a different customer from reusing an existing event checkout key', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce({
+      bookingId: 'event-booking-1',
+      providerOrderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+      booking: {
+        userId: 'another-customer',
+        bookingType: 'EVENT',
+        eventId: 'event-1',
+        eventTicketId: 'ticket-1',
+        eventQuantity: 2,
+        bookingCode: 'CBEVENT001',
+      },
+    } as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: 'event-1',
+      eventTicketId: 'ticket-1',
+      quantity: 2,
+      idempotencyKey: 'event-checkout-retry-002',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/already in use/i);
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('does not reuse an event checkout key when the quantity changes', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce({
+      bookingId: 'event-booking-1',
+      providerOrderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+      booking: {
+        userId: 'customer-1',
+        bookingType: 'EVENT',
+        eventId: 'event-1',
+        eventTicketId: 'ticket-1',
+        eventQuantity: 2,
+        bookingCode: 'CBEVENT001',
+      },
+    } as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: 'event-1',
+      eventTicketId: 'ticket-1',
+      quantity: 3,
+      idempotencyKey: 'event-checkout-retry-003',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/different checkout/i);
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
+
 });
