@@ -13,6 +13,15 @@ type Booking = {
     movie: { title: string };
     screen: { theatre: { name: string } };
   } | null;
+  event?: {
+    title: string;
+    venueName: string;
+    venueAddress: string;
+    startTime: string;
+    city: { name: string };
+  } | null;
+  eventTicket?: { name: string } | null;
+  eventQuantity: number;
 };
 type Props = { authToken: string; onClose: () => void };
 
@@ -67,10 +76,12 @@ export default function BookingHistoryPanel({ authToken, onClose }: Props) {
           : <div className="booking-history-list">{bookings.map((booking) => (
             <article className="booking-history-card" key={booking.id}>
               <div className="booking-history-card-top"><span><Ticket size={15} /> {booking.bookingCode}</span><strong className={`booking-status ${booking.status.toLowerCase()}`}>{booking.status.replaceAll('_', ' ')}</strong></div>
-              <h3>{booking.show?.movie.title ?? 'Movie booking'}</h3>
+              <h3>{booking.show?.movie.title ?? booking.event?.title ?? 'Booking details unavailable'}</h3>
               {booking.show && <p><MapPin size={14} /> {booking.show.screen.theatre.name}</p>}
+              {booking.event && <p><MapPin size={14} /> {booking.event.venueName}, {booking.event.city.name}</p>}
               {booking.show && <p><CalendarDays size={14} /> {new Date(booking.show.startTime).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>}
-              <div className="booking-history-card-bottom"><span>Seats: {booking.bookingSeats.map((seat) => seat.seatCode).join(', ') || '—'}</span><strong>{money(booking.totalAmount)}</strong></div>
+              {booking.event && <p><CalendarDays size={14} /> {new Date(booking.event.startTime).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>}
+              <div className="booking-history-card-bottom"><span>{booking.event ? `${booking.eventTicket?.name ?? 'Event tickets'}: ${booking.eventQuantity}` : `Seats: ${booking.bookingSeats.map((seat) => seat.seatCode).join(', ') || '—'}`}</span><strong>{money(booking.totalAmount)}</strong></div>
             </article>
           ))}</div>}
       </section>
