@@ -258,4 +258,70 @@ describe('Booking checkout routes', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+
+  it('returns the original event checkout when the same user retries its idempotency key', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce({
+      bookingId: 'event-booking-1',
+      providerOrderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+      booking: {
+        userId: 'customer-1',
+        bookingType: 'EVENT',
+        eventId: 'event-1',
+        eventTicketId: 'ticket-1',
+        eventQuantity: 2,
+        bookingCode: 'CBEVENT001',
+      },
+    } as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: 'event-1',
+      eventTicketId: 'ticket-1',
+      quantity: 2,
+      idempotencyKey: 'event-checkout-retry-001',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      bookingId: 'event-booking-1',
+      bookingCode: 'CBEVENT001',
+      orderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+    });
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects reuse of an event checkout idempotency key for different ticket details', async () => {
+    vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce({
+      bookingId: 'event-booking-1',
+      providerOrderId: 'order-existing',
+      amount: 1250,
+      currency: 'INR',
+      status: 'CREATED',
+      booking: {
+        userId: 'customer-1',
+        bookingType: 'EVENT',
+        eventId: 'event-1',
+        eventTicketId: 'ticket-1',
+        eventQuantity: 2,
+        bookingCode: 'CBEVENT001',
+      },
+    } as never);
+
+    const response = await request(app).post('/api/bookings/event').send({
+      eventId: 'event-1',
+      eventTicketId: 'ticket-2',
+      quantity: 2,
+      idempotencyKey: 'event-checkout-retry-001',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toMatch(/different checkout/i);
+    expect(prisma.eventTicket.findFirst).not.toHaveBeenCalled();
+  });
+
 });
