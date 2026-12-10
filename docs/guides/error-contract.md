@@ -16,3 +16,8 @@ Use HTTP status and stable error code for control flow. Display messages as user
 
 ## Maintenance
 When adding an application error, use the shared error classes and add a focused middleware test for status, code, message, and details behavior.
+
+## Related guides
+- [Testing strategy](testing-guide.md)
+- [Local development](local-development.md)
+- [Security checklist](security-checklist.md)
