@@ -11,6 +11,8 @@ vi.mock('../lib/prisma.js', () => ({
 
 vi.mock('../middleware/auth.js', () => ({
   requireAuth: (_req: unknown, _res: unknown, next: (error?: unknown) => void) => next(),
+  optionalAuth: (_req: unknown, _res: unknown, next: (error?: unknown) => void) => next(),
+  signAuthToken: vi.fn(() => 'test-token'),
 }));
 
 vi.mock('../services/seatLock.service.js', () => ({
