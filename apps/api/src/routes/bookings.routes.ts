@@ -280,6 +280,8 @@ router.post('/:id/verify', requireAuth, validateBody(verifyPaymentSchema), async
         bookingSeats: true,
         user: { select: { name: true, email: true } },
         show: { include: { movie: true, screen: { include: { theatre: true } } } },
+        event: true,
+        eventTicket: true,
       },
     });
     if (!booking || !booking.payment) throw new NotFoundError('Booking checkout was not found');
@@ -320,6 +322,23 @@ router.post('/:id/verify', requireAuth, validateBody(verifyPaymentSchema), async
           data: { status: 'CONFIRMED', qrPayload: `CINEBOOK:${booking.bookingCode}:${crypto.randomUUID()}` },
         });
       });
+
+      if (booking.event && booking.eventTicket) {
+        try {
+          await sendBookingConfirmationEmail({
+            to: booking.user.email,
+            name: booking.user.name,
+            bookingCode: booking.bookingCode,
+            title: booking.event.title,
+            venue: booking.event.venueName,
+            showTime: booking.event.startTime.toISOString(),
+            seatsLabel: `${booking.eventTicket.name} × ${booking.eventQuantity}`,
+            totalAmount: booking.totalAmount,
+          });
+        } catch (emailError) {
+          console.warn('[Email] Event booking confirmation could not be delivered:', emailError);
+        }
+      }
       return res.json({ success: true, data: { bookingCode: booking.bookingCode, status: 'CONFIRMED' } });
     }
 

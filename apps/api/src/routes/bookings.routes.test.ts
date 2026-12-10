@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +11,9 @@ vi.mock('../lib/prisma.js', () => ({
     $transaction: vi.fn(),
   },
 }));
+vi.mock('../services/email.service.js', () => ({
+  sendBookingConfirmationEmail: vi.fn().mockResolvedValue({ delivered: true, mode: 'mock' }),
+}));
 vi.mock('../middleware/auth.js', () => ({
   requireAuth: (req: { user?: unknown }, _res: unknown, next: () => void) => {
     req.user = { id: 'customer-1', email: 'customer@example.com', name: 'Customer', role: 'CUSTOMER' };
@@ -20,6 +24,8 @@ vi.mock('../middleware/auth.js', () => ({
 
 import { createApp } from '../app.js';
 import { prisma } from '../lib/prisma.js';
+import { sendBookingConfirmationEmail } from '../services/email.service.js';
+import { env } from '../config/env.js';
 
 describe('Booking checkout routes', () => {
   const app = createApp();
@@ -125,6 +131,51 @@ describe('Booking checkout routes', () => {
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual({ bookingCode: 'CB123ABC', status: 'CONFIRMED' });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+
+  it('sends an event ticket confirmation email after payment is verified', async () => {
+    const orderId = 'event-order-1';
+    const paymentId = 'event-payment-1';
+    const signature = crypto.createHmac('sha256', env.razorpayKeySecret)
+      .update(`${orderId}|${paymentId}`)
+      .digest('hex');
+    vi.mocked(prisma.booking.findFirst).mockResolvedValueOnce({
+      id: 'event-booking-1',
+      userId: 'customer-1',
+      bookingCode: 'CBEVENT123',
+      bookingType: 'EVENT',
+      eventId: 'event-1',
+      eventTicketId: 'ticket-1',
+      eventQuantity: 2,
+      totalAmount: 1180,
+      status: 'PENDING_PAYMENT',
+      payment: { providerOrderId: orderId },
+      bookingSeats: [],
+      user: { name: 'Customer', email: 'customer@example.com' },
+      event: { title: 'Summer Music Festival', venueName: 'Open Air Arena', startTime: new Date('2027-01-15T18:00:00.000Z') },
+      eventTicket: { name: 'VIP Pass' },
+    } as never);
+    vi.mocked(prisma.$transaction).mockResolvedValueOnce({} as never);
+
+    const response = await request(app).post('/api/bookings/event-booking-1/verify').send({
+      razorpay_order_id: orderId,
+      razorpay_payment_id: paymentId,
+      razorpay_signature: signature,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual({ bookingCode: 'CBEVENT123', status: 'CONFIRMED' });
+    expect(sendBookingConfirmationEmail).toHaveBeenCalledWith({
+      to: 'customer@example.com',
+      name: 'Customer',
+      bookingCode: 'CBEVENT123',
+      title: 'Summer Music Festival',
+      venue: 'Open Air Arena',
+      showTime: '2027-01-15T18:00:00.000Z',
+      seatsLabel: 'VIP Pass × 2',
+      totalAmount: 1180,
+    });
   });
 
   it('rejects invalid booking history pagination values', async () => {
