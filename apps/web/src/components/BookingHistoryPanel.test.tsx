@@ -29,7 +29,7 @@ describe('BookingHistoryPanel', () => {
 
     expect(await screen.findByText('Crimson Horizon')).toBeInTheDocument();
     expect(screen.getByText('CBABC123')).toBeInTheDocument();
-    expect(screen.getByText('A1, A2')).toBeInTheDocument();
+    expect(screen.getByText(/Seats: A1, A2/)).toBeInTheDocument();
     expect(screen.getByText('Cineplex Central')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith('/api/bookings/mine?limit=20', expect.objectContaining({
       headers: { Authorization: 'Bearer customer-token' },
