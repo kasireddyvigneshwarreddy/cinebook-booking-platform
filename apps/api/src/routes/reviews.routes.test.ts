@@ -80,6 +80,34 @@ describe('Reviews and wishlist routes', () => {
     });
   });
 
+  it('adds a movie to the signed-in customer wishlist without duplicating entries', async () => {
+    const item = { id: 'wishlist-1', userId: 'customer-1', movieId: 'movie-1' };
+    vi.mocked(prisma.movie.findUnique).mockResolvedValueOnce({ id: 'movie-1' } as never);
+    vi.mocked(prisma.wishlist.upsert).mockResolvedValueOnce(item as never);
+
+    const response = await request(app).post('/api/wishlist/movie-1');
+
+    expect(response.status).toBe(201);
+    expect(response.body.data).toEqual(item);
+    expect(prisma.wishlist.upsert).toHaveBeenCalledWith({
+      where: { userId_movieId: { userId: 'customer-1', movieId: 'movie-1' } },
+      update: {},
+      create: { userId: 'customer-1', movieId: 'movie-1' },
+    });
+  });
+
+  it('removes only the requested movie from the signed-in customer wishlist', async () => {
+    vi.mocked(prisma.wishlist.deleteMany).mockResolvedValueOnce({ count: 1 } as never);
+
+    const response = await request(app).delete('/api/wishlist/movie-1');
+
+    expect(response.status).toBe(200);
+    expect(response.body.message).toMatch(/removed from wishlist/i);
+    expect(prisma.wishlist.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'customer-1', movieId: 'movie-1' },
+    });
+  });
+
   it('returns not found when a review targets a missing movie', async () => {
     vi.mocked(prisma.movie.findUnique).mockResolvedValueOnce(null);
 
