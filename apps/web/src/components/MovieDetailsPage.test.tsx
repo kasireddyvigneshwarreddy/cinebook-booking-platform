@@ -21,9 +21,21 @@ const movie = {
 
 describe('MovieDetailsPage', () => {
   it('loads movie synopsis, cast, reviews and trailer link', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ success: true, data: movie }),
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('/api/movies/')) {
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: movie }),
+        };
+      }
+      if (url.startsWith('/api/shows?')) {
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: [] }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: { seats: [] } }) };
     }));
     render(<MovieDetailsPage slug="the-last-horizon" onBack={vi.fn()} authToken="" onRequestSignIn={vi.fn()} />);
     expect(await screen.findByRole('heading', { name: 'The Last Horizon' })).toBeInTheDocument();
