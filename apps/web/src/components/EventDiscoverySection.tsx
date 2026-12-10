@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, MapPin, Search, Ticket } from 'lucide-react';
 import { SUPPORTED_CITIES } from '@cinebook/shared';
+import EventDetailsDialog from './EventDetailsDialog.js';
 
 type EventTicket = { id: string; name: string; price: number };
 type CineEvent = {
@@ -39,6 +40,7 @@ export default function EventDiscoverySection({ city }: { city: string }) {
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
+  const [selectedEventSlug, setSelectedEventSlug] = useState<string | null>(null);
 
   const citySlug = useMemo(() => SUPPORTED_CITIES.find((item) => item.name === city)?.slug ?? 'hyderabad', [city]);
 
@@ -98,12 +100,13 @@ export default function EventDiscoverySection({ city }: { city: string }) {
           const lowestPrice = event.tickets.length ? Math.min(...event.tickets.map((ticket) => ticket.price)) : null;
           return <article className="event-card" key={event.id}>
             <div className="event-card-image">{event.posterUrl ? <img src={event.posterUrl} alt={event.title} loading="lazy" /> : <div className="event-card-placeholder"><Ticket size={30} /><span>{event.category.name}</span></div>}<span className="event-category">{event.category.name}</span></div>
-            <div className="event-card-content"><h3>{event.title}</h3><p className="event-venue"><MapPin size={13} />{event.venueName} · {event.city.name}</p><p className="event-date"><CalendarDays size={13} />{formatEventDate(event.startTime)}</p><div className="event-card-footer"><span>{lowestPrice === null ? 'Tickets coming soon' : `From ₹${lowestPrice.toLocaleString('en-IN')}`}</span><span className="event-ticket-label">Live experience</span></div></div>
+            <div className="event-card-content"><h3>{event.title}</h3><p className="event-venue"><MapPin size={13} />{event.venueName} · {event.city.name}</p><p className="event-date"><CalendarDays size={13} />{formatEventDate(event.startTime)}</p><div className="event-card-footer"><span>{lowestPrice === null ? 'Tickets coming soon' : `From ₹${lowestPrice.toLocaleString('en-IN')}`}</span><button className="event-details-button" type="button" onClick={() => setSelectedEventSlug(event.slug)}>View details <span>→</span></button></div></div>
           </article>;
         })}</div>}
       {error && events.length > 0 && <p className="event-inline-error" role="alert">More events could not be loaded. Your current results are still available.</p>}
       {hasMore && !loading && <button className="event-load-more" type="button" onClick={() => setPage((current) => current + 1)}>Load more events</button>}
       {loading && page > 1 && <p className="event-loading-more" role="status">Loading more events…</p>}
+      {selectedEventSlug && <EventDetailsDialog slug={selectedEventSlug} onClose={() => setSelectedEventSlug(null)} />}
     </section>
   );
 }
