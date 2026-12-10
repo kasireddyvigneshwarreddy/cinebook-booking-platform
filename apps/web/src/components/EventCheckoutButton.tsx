@@ -9,7 +9,6 @@ type EventCheckoutOrder = {
   keyId: string;
 };
 type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
-type RazorpayResult = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 
 type Props = {
   eventId: string;
