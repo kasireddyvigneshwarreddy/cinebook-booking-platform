@@ -24,3 +24,8 @@ The detail endpoint resolves active events by ID or slug and includes category, 
 
 ## UI recommendations
 Show clear empty, loading, and error states. Preserve filters when moving between pages, and reset the page to 1 when a filter changes.
+
+## Related guides
+- [Movie discovery](movie-discovery.md)
+- [Booking flow](booking-flow.md)
+- [Seat locking](seat-locking.md)
