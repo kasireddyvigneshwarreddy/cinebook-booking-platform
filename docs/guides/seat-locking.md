@@ -18,3 +18,8 @@ The maintenance function finds locks whose expiry is at or before the current ti
 
 ## Client behavior
 Refresh the seat map after conflicts, keep the lock expiry visible during checkout, and never treat a client-side countdown as authoritative over the API.
+
+## Related guides
+- [Booking flow](booking-flow.md)
+- [Real-time seat updates](realtime-events.md)
+- [Payment verification](payments.md)
