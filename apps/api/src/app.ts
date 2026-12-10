@@ -10,6 +10,7 @@ import { bookingsRouter } from './routes/bookings.routes.js';
 import { publicMetaRouter } from './routes/cities.routes.js';
 import { moviesRouter } from './routes/movies.routes.js';
 import { engagementRouter } from './routes/reviews.routes.js';
+import { eventsRouter } from './routes/events.routes.js';
 import { showsRouter } from './routes/shows.routes.js';
 import { theatresRouter } from './routes/theatres.routes.js';
 
@@ -52,6 +53,7 @@ export function createApp() {
   app.use('/api/bookings', bookingsRouter);
   app.use('/api', publicMetaRouter);
   app.use('/api/movies', moviesRouter);
+  app.use('/api/events', eventsRouter);
   app.use('/api/theatres', theatresRouter);
   app.use('/api/shows', showsRouter);
   app.use('/api', engagementRouter);
