@@ -16,3 +16,8 @@ The application may use PostgreSQL, Razorpay, SMTP, and other external services.
 5. Update deployment configuration through the approved secret-management workflow.
 
 Do not expose server-only secrets through Vite client variables.
+
+## Related guides
+- [Local development](local-development.md)
+- [Database operations](database-operations.md)
+- [Security checklist](security-checklist.md)
