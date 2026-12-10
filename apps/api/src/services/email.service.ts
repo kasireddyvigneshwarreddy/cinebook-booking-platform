@@ -2,13 +2,14 @@ import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 
 export function escapeHtml(value: string): string {
-  return value.replace(/[&<>\"']/g, (character) => ({
+  const entities: Record<string, string> = {
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
-    '\"': '&quot;',
+    '"': '&quot;',
     "'": '&#39;',
-  })[character]!);
+  };
+  return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
 export interface EmailMessage {
@@ -63,7 +64,7 @@ export async function sendBookingConfirmationEmail(params: {
 }) {
   return sendEmail({
     to: params.to,
-    subject: `CineBook Ticket Confirmed — ${escapeHtml(params.bookingCode)}`,
+    subject: `CineBook Ticket Confirmed — ${params.bookingCode}`,
     html: `
       <div style="font-family:Inter,sans-serif;background:#09090b;color:#ffffff;padding:24px;border-radius:12px;">
         <h2 style="color:#dc2626;margin:0 0 12px;">CINEBOOK DIGITAL TICKET</h2>
@@ -75,7 +76,7 @@ export async function sendBookingConfirmationEmail(params: {
         <p><strong>Total Paid:</strong> ₹${params.totalAmount.toFixed(2)}</p>
       </div>
     `,
-    text: `CineBook Ticket ${escapeHtml(params.bookingCode)} confirmed for ${escapeHtml(params.title)} at ${escapeHtml(params.venue)} (${escapeHtml(params.showTime)}). Seats: ${escapeHtml(params.seatsLabel)}. Total: INR ${params.totalAmount.toFixed(2)}.`,
+    text: `CineBook Ticket ${params.bookingCode} confirmed for ${params.title} at ${params.venue} (${params.showTime}). Seats: ${params.seatsLabel}. Total: INR ${params.totalAmount.toFixed(2)}.`,
   });
 }
 
