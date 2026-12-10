@@ -52,4 +52,39 @@ describe('EventDetailsDialog', () => {
     await user.click(screen.getByRole('button', { name: /close event details/i }));
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it('moves focus into the dialog and keeps keyboard focus inside it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
+    const user = userEvent.setup();
+    render(<EventDetailsDialog slug="summer-music-festival" onClose={vi.fn()} />);
+    const closeButton = screen.getByRole('button', { name: /close event details/i });
+    expect(closeButton).toHaveFocus();
+    await user.keyboard('{Tab}');
+    expect(closeButton).toHaveFocus();
+  });
+
+  it('restores focus to the previously focused element when closed', () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
+    const view = render(<button type="button">Open event details</button>);
+    const opener = screen.getByRole('button', { name: 'Open event details' });
+    opener.focus();
+    view.rerender(
+      <>
+        <button type="button">Open event details</button>
+        <EventDetailsDialog slug="summer-music-festival" onClose={vi.fn()} />
+      </>
+    );
+    view.unmount();
+    expect(opener).toHaveFocus();
+  });
+
+  it('closes when Escape is pressed', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: detail }) }));
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(<EventDetailsDialog slug="summer-music-festival" onClose={onClose} />);
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
 });
