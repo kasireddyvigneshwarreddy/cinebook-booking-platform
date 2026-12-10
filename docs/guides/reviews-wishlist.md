@@ -15,3 +15,8 @@ Adding a movie uses an upsert keyed by customer and movie, making repeated add r
 - Reflect the API response rather than assuming a write succeeded.
 - Display validation errors beside the relevant form fields.
 - Keep public reviewer information limited to fields returned by the API.
+
+## Related guides
+- [Movie discovery](movie-discovery.md)
+- [Authentication](authentication.md)
+- [Audit logging](audit-logging.md)
