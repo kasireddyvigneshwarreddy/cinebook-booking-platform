@@ -51,6 +51,15 @@ describe('Public metadata routes', () => {
     });
   });
 
+  it('returns an empty list when no active promotional banners exist', async () => {
+    vi.mocked(prisma.promotionalBanner.findMany).mockResolvedValueOnce([]);
+
+    const response = await request(app).get('/api/banners');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ success: true, data: [] });
+  });
+
   it('returns genres alphabetically for movie discovery filters', async () => {
     const genres = [
       { id: 'genre-1', name: 'Action', slug: 'action' },
