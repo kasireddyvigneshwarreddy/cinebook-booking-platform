@@ -24,3 +24,7 @@ Treat payment completion and booking confirmation as separate states. If verific
 - [Seat locking](seat-locking.md)
 - [Payment verification](payments.md)
 - [Frontend checkout](frontend-checkout.md)
+
+## Regression testing notes
+
+When testing the movie details and checkout journey, mock each API endpoint with its own response shape. The movie detail endpoint returns a movie object, while the showtime endpoint returns a list; reusing one generic mock response can make nested components fail for reasons unrelated to the booking behavior.
