@@ -14,3 +14,8 @@ The workflow checks out the repository, installs dependencies, prepares the Pris
 
 ## Pull request policy
 Keep PRs focused, include a clear summary and validation notes, and wait for the required workflow to finish. Do not merge based only on a green local test or an in-progress GitHub Actions run.
+
+## Related guides
+- [Testing strategy](testing-guide.md)
+- [Database operations](database-operations.md)
+- [Deployment runbook](deployment-runbook.md)
